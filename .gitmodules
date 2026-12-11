@@ -1,4 +1,4 @@
 [submodule "ns3"]
 	path = ns3
-	url = https://github.com/OwenSchillaci/Conweave-Symphony.git
+	url = https://github.com/JayaSinghRathore/Conweave-Symphony.git
 	branch = submission-cleanup
