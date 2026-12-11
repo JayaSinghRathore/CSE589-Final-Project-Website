@@ -1,0 +1,2855 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="Jaya Singh" />
+  <meta name="description" content="Interactive research blogpost and live Profile F datacenter network simulator by Jaya Singh, exploring shared vs. separated ECN/CE feedback between Symphony and ConWeave." />
+  <title>Separating Synchronization and Congestion Feedback in Datacenter Networks — by Jaya Singh</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              void: '#090514',
+              obsidian: '#120924',
+              plum: '#1B0F33',
+              violet: '#9D4EDD',
+              neonpink: '#FF2A85',
+              hotpink: '#F72585',
+              magenta: '#FF4DFF',
+              lavender: '#F8F4FF',
+              softlav: '#C7B8EA',
+              cyan: '#00F5D4',
+              amber: '#FFB703'
+            },
+            fontFamily: {
+              display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090514;
+      color: #F8F4FF;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(157, 78, 221, 0.34) 0%, transparent 45%),
+        radial-gradient(circle at 88% 14%, rgba(255, 42, 133, 0.28) 0%, transparent 44%),
+        radial-gradient(circle at 82% 84%, rgba(0, 245, 212, 0.20) 0%, transparent 44%),
+        radial-gradient(circle at 18% 85%, rgba(255, 183, 3, 0.16) 0%, transparent 42%),
+        linear-gradient(rgba(157, 78, 221, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 42, 133, 0.05) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+      background-attachment: fixed;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(34, 16, 68, 0.86) 0%, rgba(22, 10, 44, 0.88) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(157, 78, 221, 0.50);
+      box-shadow: 0 10px 36px rgba(9, 5, 20, 0.65), 0 0 22px rgba(157, 78, 221, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .glass-card-pink {
+      background: linear-gradient(145deg, rgba(48, 14, 66, 0.86) 0%, rgba(24, 10, 46, 0.90) 100%);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 42, 133, 0.60);
+      box-shadow: 0 10px 36px rgba(255, 42, 133, 0.22), 0 0 24px rgba(255, 77, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    .glass-card-cyan {
+      background: linear-gradient(145deg, rgba(14, 36, 56, 0.84) 0%, rgba(22, 10, 46, 0.90) 100%);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 245, 212, 0.55);
+      box-shadow: 0 10px 36px rgba(0, 245, 212, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .neon-glow-pink {
+      box-shadow: 0 0 22px rgba(255, 42, 133, 0.58), 0 0 8px rgba(255, 77, 255, 0.35);
+    }
+    .neon-glow-cyan {
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.48), 0 0 8px rgba(0, 245, 212, 0.25);
+    }
+    .neon-text-gradient {
+      background: linear-gradient(95deg, #00F5D4 0%, #FF4DFF 45%, #FF2A85 80%, #FFB703 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .neon-bar-gradient {
+      background: linear-gradient(90deg, #9D4EDD 0%, #FF2A85 35%, #FF4DFF 65%, #00F5D4 100%);
+    }
+    /* Custom neon range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(157, 78, 221, 0.32);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      background: #FF2A85;
+      border: 2px solid #F8F4FF;
+      box-shadow: 0 0 10px rgba(255, 42, 133, 0.8);
+      margin-top: -5px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    /* Custom scrollbar for logs */
+    .log-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .log-scroll::-webkit-scrollbar-track {
+      background: #090514;
+    }
+    .log-scroll::-webkit-scrollbar-thumb {
+      background: rgba(157, 78, 221, 0.55);
+      border-radius: 3px;
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 460px;
+    }
+    @media (max-width: 768px) {
+      .canvas-container {
+        height: 380px;
+      }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(1.25); }
+    }
+    .animate-pulse-dot {
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .page-view {
+      animation: pageFadeIn 0.25s ease-out;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes trophyBounce {
+      0%, 100% { transform: translateY(0) scale(1) rotate(-3deg); }
+      50% { transform: translateY(-10px) scale(1.12) rotate(3deg); }
+    }
+    @keyframes victoryPop {
+      0% { opacity: 0; transform: scale(0.72) translateY(14px); }
+      70% { opacity: 1; transform: scale(1.04) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes floatEmoji {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
+      35% { opacity: 1; transform: translate(-50%, -26px) scale(1.25); }
+      100% { opacity: 0; transform: translate(-50%, -58px) scale(0.95); }
+    }
+    .animate-trophy {
+      animation: trophyBounce 1.4s ease-in-out infinite;
+    }
+    .animate-victory-pop {
+      animation: victoryPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .floating-emoji {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      font-size: 1.5rem;
+      filter: drop-shadow(0 0 10px rgba(255, 42, 133, 0.85));
+      animation: floatEmoji 0.85s ease-out forwards;
+    }
+    @keyframes marioBob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+    .animate-mario-bob {
+      animation: marioBob 0.7s ease-in-out infinite;
+    }
+    #mario-bubble {
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #mario-bubble.bubble-hidden {
+      opacity: 0;
+      transform: translateY(16px) scale(0.92);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-neonpink/35 selection:text-lavender flex flex-col min-h-screen">
+
+  <!-- ==================== STICKY TOP NAVIGATION ==================== -->
+  <header class="sticky top-0 z-50 bg-void/90 backdrop-blur-md border-b border-violet/40">
+    <div class="h-0.5 w-full neon-bar-gradient"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <a href="#story" onclick="navigateTo('story'); return false;" class="flex items-center gap-2.5 group shrink-0">
+        <span class="w-3 h-3 rounded-full bg-neonpink neon-glow-pink animate-pulse-dot"></span>
+        <span class="font-display font-bold text-sm sm:text-base tracking-tight text-lavender">
+          Symphony <span class="text-neonpink">×</span> ConWeave
+        </span>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-1.5 text-xs font-medium tracking-wider uppercase text-softlav" aria-label="Page navigation">
+        <a href="#story" data-nav="story" onclick="navigateTo('story'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">1. Story</a>
+        <a href="#simulator" data-nav="simulator" onclick="navigateTo('simulator'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">2. Live Simulator</a>
+        <a href="#formula-lab" data-nav="formula-lab" onclick="navigateTo('formula-lab'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">3. Formula Lab</a>
+        <a href="#traces" data-nav="traces" onclick="navigateTo('traces'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">4. Packet Traces</a>
+        <a href="#results" data-nav="results" onclick="navigateTo('results'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">5. Results</a>
+        <a href="#takeaways" data-nav="takeaways" onclick="navigateTo('takeaways'); return false;" class="nav-link px-3 py-1.5 rounded-lg transition-all">6. Takeaways</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="global-voice-btn" onclick="toggleVoice()" title="Toggle cartoon voice commentary"
+           class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/90 hover:bg-violet/35 border border-amber/60 text-amber transition-all active:scale-95">
+          <span id="global-voice-icon">🗣️</span><span id="global-voice-label" class="hidden sm:inline">Voice: ON</span>
+        </button>
+        <a href="../" class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/80 hover:bg-violet/30 border border-cyan/50 text-cyan transition-colors" title="Back to the project website">
+          <span>←</span><span>Project site</span>
+        </a>
+        <a href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/website/simulator" target="_blank" rel="noopener noreferrer"
+           class="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/80 hover:bg-violet/30 border border-violet/40 text-softlav hover:text-lavender transition-colors">
+          <span>Source</span><span class="text-neonpink">↗</span>
+        </a>
+        <a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-neonpink hover:bg-hotpink text-lavender font-semibold transition-all neon-glow-pink">
+          <span>ns-3 Code</span><span>↗</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Mobile / Tablet Horizontal Page Tabs -->
+    <div class="lg:hidden border-t border-violet/25 bg-obsidian/80 px-3 py-2 overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-1.5 min-w-max text-xs font-mono">
+        <button onclick="navigateTo('story')" data-nav="story" class="nav-link px-3 py-1.5 rounded-lg transition-all">1. Story</button>
+        <button onclick="navigateTo('simulator')" data-nav="simulator" class="nav-link px-3 py-1.5 rounded-lg transition-all">2. Simulator</button>
+        <button onclick="navigateTo('formula-lab')" data-nav="formula-lab" class="nav-link px-3 py-1.5 rounded-lg transition-all">3. Formula Lab</button>
+        <button onclick="navigateTo('traces')" data-nav="traces" class="nav-link px-3 py-1.5 rounded-lg transition-all">4. Traces</button>
+        <button onclick="navigateTo('results')" data-nav="results" class="nav-link px-3 py-1.5 rounded-lg transition-all">5. Results</button>
+        <button onclick="navigateTo('takeaways')" data-nav="takeaways" class="nav-link px-3 py-1.5 rounded-lg transition-all">6. Takeaways</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+
+    <!-- ==================== PAGE 1: HERO & MECHANISM INSPECTOR ==================== -->
+    <section id="story" data-page="story" class="page-view relative overflow-hidden">
+      <div class="max-w-5xl mx-auto px-5 sm:px-8 pt-10 pb-14 sm:pt-14 sm:pb-16">
+        <!-- Hero Block -->
+        <div class="space-y-5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-violet/30 via-neonpink/25 to-cyan/25 border border-cyan/50 text-[11px] font-mono uppercase tracking-widest text-cyan shadow-[0_0_16px_rgba(0,245,212,0.22)]">
+            <span class="w-2 h-2 rounded-full bg-cyan animate-pulse-dot"></span>
+            <span>CSE 589 · Interactive Research Blog &amp; Live Simulator</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-tight text-lavender">
+            Separating <span class="neon-text-gradient">Synchronization</span> and <span class="neon-text-gradient">Congestion</span> Feedback in Datacenter Networks
+          </h1>
+
+          <p class="text-sm sm:text-base text-softlav max-w-3xl leading-relaxed">
+            In distributed AI training, <strong class="text-lavender">Symphony</strong> uses the ECN <code class="font-mono text-neonpink">CE=1</code> bit to throttle outpacing ranks, while <strong class="text-lavender">ConWeave</strong> reads the exact same bit to exclude congested spine paths for 80 µs. Explore what happens when both run together—and what changes when we separate their signals.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button onclick="navigateTo('simulator')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neonpink to-violet hover:opacity-95 text-lavender font-semibold text-sm transition-all neon-glow-pink">
+              Launch Live Simulator →
+            </button>
+            <button onclick="navigateTo('formula-lab')" class="px-4 py-2.5 rounded-xl bg-plum/90 hover:bg-violet/30 border border-violet/45 text-lavender font-medium text-sm transition-colors">
+              Try Formula Lab
+            </button>
+            <span class="text-xs font-mono text-softlav/80 sm:ml-2">Interactive Blog &amp; Simulator by <strong class="text-lavender">Jaya Singh</strong></span>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE MECHANISM INSPECTOR: "One Bit, Two Meanings" -->
+        <div class="mt-10 glass-card-pink rounded-2xl p-6 sm:p-8">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-violet/35">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-cyan font-semibold">Interactive Mechanism Inspector · One Bit, Two Meanings</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-lavender mt-1">Inject a Marked Packet &amp; Watch the Feedback Split</h2>
+            </div>
+
+            <!-- Shared CE vs Separated Feedback Toggle -->
+            <div class="inline-flex bg-void/80 p-1 rounded-xl border border-violet/40 self-start">
+              <button id="insp-mode-shared" onclick="setInspectorMode('shared')" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-neonpink text-lavender neon-glow-pink">
+                Shared CE
+              </button>
+              <button id="insp-mode-sep" onclick="setInspectorMode('separated')" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-softlav hover:text-lavender">
+                Separated Feedback
+              </button>
+            </div>
+          </div>
+
+          <!-- Packet Injection Buttons -->
+          <div class="flex flex-wrap items-center gap-3 my-5">
+            <span class="text-xs font-mono uppercase tracking-wider text-softlav">Fire a Packet:</span>
+            <button onclick="fireInspectorPacket('symphony', true)" class="px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-neonpink/20 hover:bg-neonpink/35 border border-neonpink text-neonpink transition-all active:scale-95">
+              ⚡ Inject Symphony "You Are Ahead" Mark
+            </button>
+            <button onclick="fireInspectorPacket('queue', true)" class="px-4 py-2 rounded-xl text-xs font-mono font-semibold bg-amber/15 hover:bg-amber/30 border border-amber text-amber transition-all active:scale-95">
+              🔥 Inject Queue-ECN Congestion Mark
+            </button>
+          </div>
+
+          <!-- Animated Mechanism SVG Diagram -->
+          <div class="bg-void/90 border border-violet/45 rounded-xl p-3 sm:p-4 mb-5 overflow-hidden shadow-[inset_0_0_28px_rgba(157,78,221,0.18)]">
+            <svg id="inspector-svg" viewBox="0 0 760 215" class="w-full h-auto">
+              <defs>
+                <linearGradient id="insp-link-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#9D4EDD" />
+                  <stop offset="50%" stop-color="#FF2A85" />
+                  <stop offset="100%" stop-color="#00F5D4" />
+                </linearGradient>
+                <filter id="neon-glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <!-- Data Path -->
+              <line x1="95" y1="68" x2="255" y2="68" stroke="url(#insp-link-grad)" stroke-width="3.5" opacity="0.75" />
+              <line x1="255" y1="68" x2="465" y2="68" stroke="url(#insp-link-grad)" stroke-width="3.5" opacity="0.75" />
+              <line x1="465" y1="68" x2="655" y2="68" stroke="url(#insp-link-grad)" stroke-width="3.5" opacity="0.75" />
+
+              <!-- ConWeave NOTIFY Return Path (ToR 13 -> ToR 12) -->
+              <path id="insp-notify-path" d="M 465 95 Q 360 155 255 95" fill="none" stroke="#00F5D4" stroke-width="2.5" stroke-dasharray="6,5" opacity="0.25" />
+              <!-- DCQCN CNP Return Path (H4 -> H0) -->
+              <path id="insp-cnp-path" d="M 655 95 Q 375 210 95 95" fill="none" stroke="#9D4EDD" stroke-width="2.5" stroke-dasharray="5,5" opacity="0.25" />
+
+              <!-- Nodes -->
+              <!-- H0 Sender -->
+              <rect x="25" y="42" width="110" height="52" rx="10" fill="#1B0F33" stroke="#9D4EDD" stroke-width="2" />
+              <text x="80" y="64" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">H0 Sender</text>
+              <text id="insp-h0-sub" x="80" y="81" text-anchor="middle" fill="#C7B8EA" font-size="10" font-family="JetBrains Mono, monospace">DCQCN Rate</text>
+
+              <!-- ToR 12 / Switch -->
+              <rect id="insp-tor12" x="195" y="42" width="125" height="52" rx="10" fill="#1B0F33" stroke="#9D4EDD" stroke-width="2" />
+              <text x="257" y="64" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">Switch / ToR 12</text>
+              <text id="insp-tor12-sub" x="257" y="81" text-anchor="middle" fill="#00F5D4" font-size="10" font-family="JetBrains Mono, monospace">Path Open</text>
+
+              <!-- Dest ToR 13 (NOTIFY Gate) -->
+              <rect id="insp-tor13" x="405" y="42" width="125" height="52" rx="10" fill="#1B0F33" stroke="#00F5D4" stroke-width="2" />
+              <text x="467" y="64" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">Dest ToR 13</text>
+              <text id="insp-tor13-sub" x="467" y="81" text-anchor="middle" fill="#00F5D4" font-size="10" font-family="JetBrains Mono, monospace">NOTIFY Gate</text>
+
+              <!-- H4 Receiver -->
+              <rect x="605" y="42" width="125" height="52" rx="10" fill="#1B0F33" stroke="#FF2A85" stroke-width="2" />
+              <text x="667" y="64" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">H4 Receiver</text>
+              <text x="667" y="81" text-anchor="middle" fill="#FF4DFF" font-size="10" font-family="JetBrains Mono, monospace">Sees CE=1 → CNP</text>
+
+              <!-- Gate Status Pill -->
+              <g id="insp-gate-badge" opacity="0">
+                <rect x="405" y="14" width="125" height="20" rx="10" fill="#00F5D4" />
+                <text id="insp-gate-text" x="467" y="27" text-anchor="middle" fill="#090514" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">NOTIFY SUPPRESSED</text>
+              </g>
+
+              <!-- Exclusion Badge on ToR 12 -->
+              <g id="insp-excl-badge" opacity="0">
+                <rect x="195" y="14" width="125" height="20" rx="10" fill="#FF2A85" />
+                <text x="257" y="27" text-anchor="middle" fill="#F8F4FF" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">EXCLUDED 80 µs!</text>
+              </g>
+
+              <!-- Animated Packets -->
+              <circle id="insp-data-pkt" cx="80" cy="68" r="8" fill="#FF2A85" stroke="#F8F4FF" stroke-width="2" opacity="0" filter="url(#neon-glow)" />
+              <circle id="insp-notify-pkt" cx="465" cy="95" r="6.5" fill="#00F5D4" stroke="#F8F4FF" stroke-width="1.5" opacity="0" filter="url(#neon-glow)" />
+              <circle id="insp-cnp-pkt" cx="655" cy="95" r="6.5" fill="#FF4DFF" stroke="#F8F4FF" stroke-width="1.5" opacity="0" filter="url(#neon-glow)" />
+            </svg>
+          </div>
+
+          <!-- Two Outcome Cards -->
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="rounded-xl p-4 bg-obsidian/90 border border-violet/40">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-mono font-semibold text-violet uppercase">Sender Response (DCQCN)</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet/25 text-lavender font-semibold">CNP ALWAYS SENT</span>
+              </div>
+              <p id="insp-dcqcn-desc" class="text-xs sm:text-sm text-softlav leading-relaxed">
+                H4 sees <code class="font-mono text-lavender">CE=1</code> and sends a CNP back to H0. DCQCN cuts the sender's rate in <strong>both</strong> Shared and Separated modes.
+              </p>
+            </div>
+            <div id="insp-cw-card" class="rounded-xl p-4 bg-obsidian/90 border border-neonpink/50 transition-all">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-mono font-semibold text-cyan uppercase">Routing Response (ConWeave)</span>
+                <span id="insp-cw-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neonpink text-lavender font-semibold">FALSE NOTIFY → 80 µs BLOCK</span>
+              </div>
+              <p id="insp-cw-desc" class="text-xs sm:text-sm text-softlav leading-relaxed">
+                In Shared CE mode, Dest ToR 13 cannot distinguish a Symphony mark from queue buildup—so it fires a ConWeave <code class="font-mono text-lavender">NOTIFY</code> and blocks a healthy spine for 80 µs.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: LIVE PLAYABLE PROFILE F SIMULATOR ==================== -->
+    <section id="simulator" data-page="simulator" class="page-view hidden py-10 sm:py-14 bg-obsidian/40">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <!-- Header & Playback Controls -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+          <div>
+            <div class="text-xs font-mono uppercase tracking-widest text-cyan mb-2">02 · Live Playable Profile F Fabric · Built by Jaya Singh</div>
+            <h2 class="text-2xl sm:text-4xl font-bold text-lavender">Interactive Datacenter Network Simulator</h2>
+            <p class="text-sm text-softlav mt-1.5 max-w-2xl">
+              Watch the 8-rank zigzag ring all-reduce (14 steps · 112 transfers) cross Spine 14 &amp; Spine 15 in real time. Trigger live hotspot bursts or stall Rank 1 (H4) mid-run to see Symphony, ConWeave, and VOQ reordering react.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="sim-play-btn" onclick="toggleSimPlay()" class="px-4 py-2 rounded-xl bg-neonpink hover:bg-hotpink text-lavender font-semibold text-xs flex items-center gap-1.5 transition-all neon-glow-pink">
+              <span id="sim-play-icon">❚❚</span>
+              <span id="sim-play-label">Pause</span>
+            </button>
+            <button onclick="stepSimOnce()" class="px-3.5 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-violet/40 text-lavender font-medium text-xs transition-colors">
+              Step +1
+            </button>
+            <button onclick="resetSim()" class="px-3.5 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-violet/40 text-lavender font-medium text-xs transition-colors">
+              Reset
+            </button>
+            <div class="flex items-center gap-2 bg-plum border border-violet/40 rounded-xl px-3 py-1.5">
+              <span class="text-[11px] font-mono text-softlav">Speed</span>
+              <input id="sim-speed" type="range" min="0.25" max="3" step="0.25" value="1.25" class="w-20" oninput="updateSimSpeed(this.value)" />
+              <span id="sim-speed-val" class="text-[11px] font-mono text-cyan w-9">1.25×</span>
+            </div>
+            <button id="sim-sfx-btn" onclick="toggleSfx()" title="Toggle arcade sound effects" class="px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-cyan/45 text-cyan font-mono text-xs transition-all active:scale-95">
+              🔊 SFX
+            </button>
+            <button id="sim-voice-btn" onclick="toggleVoice()" title="Toggle cartoon Mario voice" class="px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-amber/60 text-amber font-mono text-xs transition-all active:scale-95">
+              🗣️ Voice
+            </button>
+          </div>
+        </div>
+
+        <!-- Simulator Control Bar: Treatment, Scenario, Chunk Size, Live Chaos -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 mb-6 space-y-4">
+          <div class="grid md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4">
+              <label for="sim-treatment" class="block text-[11px] font-mono uppercase tracking-wider text-softlav mb-1.5">Treatment</label>
+              <select id="sim-treatment" onchange="resetSim()" class="w-full rounded-xl bg-void border border-violet/45 px-3 py-2 text-xs font-mono text-lavender focus:outline-none focus:border-neonpink">
+                <option value="shared" selected>Shared CE (Symphony + ConWeave)</option>
+                <option value="separated">Separated Feedback (Queue-Only NOTIFY)</option>
+                <option value="local_alpha">Egress-Aware Local-α (Separated)</option>
+                <option value="conweave">ConWeave Only (Adaptive Routing)</option>
+                <option value="ecmp_sym">ECMP + Symphony (No Rerouting)</option>
+                <option value="ecmp_dcqcn">ECMP + DCQCN (Baseline)</option>
+              </select>
+            </div>
+            <div class="md:col-span-4">
+              <label for="sim-scenario" class="block text-[11px] font-mono uppercase tracking-wider text-softlav mb-1.5">Workload Scenario</label>
+              <select id="sim-scenario" onchange="resetSim()" class="w-full rounded-xl bg-void border border-violet/45 px-3 py-2 text-xs font-mono text-lavender focus:outline-none focus:border-neonpink">
+                <option value="both" selected>Hotspot + Rank Skew (H4 +250 µs)</option>
+                <option value="hotspot">Hotspot Only (Spine 14 BG Load)</option>
+                <option value="skew">Rank Skew Only (H4 +250 µs)</option>
+                <option value="clean">Clean (No Extra Stress)</option>
+              </select>
+            </div>
+            <div class="md:col-span-4">
+              <span class="block text-[11px] font-mono uppercase tracking-wider text-softlav mb-1.5">Chunk Size</span>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="setSimChunk('512K')" data-chunk="512K" class="chunk-btn py-2 rounded-xl text-xs font-mono font-semibold bg-neonpink text-lavender neon-glow-pink transition-all">512K</button>
+                <button onclick="setSimChunk('1M')" data-chunk="1M" class="chunk-btn py-2 rounded-xl text-xs font-mono font-medium bg-void border border-violet/40 text-softlav hover:text-lavender transition-colors">1M</button>
+                <button onclick="setSimChunk('2M')" data-chunk="2M" class="chunk-btn py-2 rounded-xl text-xs font-mono font-medium bg-void border border-violet/40 text-softlav hover:text-lavender transition-colors">2M</button>
+                <button onclick="setSimChunk('4M')" data-chunk="4M" class="chunk-btn py-2 rounded-xl text-xs font-mono font-medium bg-void border border-violet/40 text-softlav hover:text-lavender transition-colors">4M</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Chaos & Preset Controls -->
+          <div class="pt-3 border-t border-violet/30 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-cyan mr-1">Live Chaos:</span>
+            <button id="btn-chaos-hotspot" onclick="toggleLiveHotspot()" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber/20 hover:bg-amber/35 border border-amber/60 text-amber transition-all active:scale-95">
+              🔥 Hotspot Burst: ON
+            </button>
+            <button onclick="injectH4Stall()" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-neonpink/20 hover:bg-neonpink/35 border border-neonpink/60 text-neonpink transition-all active:scale-95">
+              🐢 Inject H4 Delay (+250 µs)
+            </button>
+            <button onclick="applyEscapeBlockPreset()" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cyan/15 hover:bg-cyan/25 border border-cyan/50 text-cyan transition-all active:scale-95">
+              🎯 Preset: Watch Shared CE Block Escape Path
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Simulator Workspace: Canvas (8 cols) + Telemetry (4 cols) -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <!-- Left: Canvas + Metric Strip -->
+          <div class="lg:col-span-8 glass-card rounded-2xl overflow-hidden flex flex-col">
+            <!-- Legend Bar -->
+            <div class="px-4 py-2.5 bg-void/70 border-b border-violet/30 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <span class="text-softlav">PROFILE F · 12 HOSTS · 4 SWITCHES · <span class="text-cyan">✨ Click switches on canvas to interact!</span></span>
+              <div class="flex flex-wrap items-center gap-3 text-[10px]">
+                <span class="flex items-center gap-1 text-cyan"><span class="w-2.5 h-2.5 rounded-full bg-cyan inline-block"></span>Normal</span>
+                <span class="flex items-center gap-1 text-amber"><span class="w-2.5 h-2.5 rounded-full bg-amber inline-block"></span>Queue CE</span>
+                <span class="flex items-center gap-1 text-neonpink"><span class="w-2.5 h-2.5 rounded-full bg-neonpink inline-block"></span>Symphony CE</span>
+                <span class="flex items-center gap-1 text-violet"><span class="w-2.5 h-2.5 rounded-full bg-violet inline-block"></span>CNP</span>
+              </div>
+            </div>
+
+            <!-- Interactive Fabric Canvas -->
+            <div class="canvas-container bg-void">
+              <canvas id="fabric-canvas" class="block w-full h-full cursor-pointer"></canvas>
+
+              <!-- Victory Celebration Overlay -->
+              <div id="sim-victory-overlay" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4 bg-void/55 backdrop-blur-[3px]">
+                <div class="animate-victory-pop max-w-sm w-full rounded-2xl p-6 text-center bg-gradient-to-b from-plum/95 via-obsidian/95 to-void/95 border-2 border-cyan/70 shadow-[0_0_40px_rgba(255,42,133,0.45),0_0_24px_rgba(0,245,212,0.3)]">
+                  <div class="flex justify-center items-center gap-2 text-4xl mb-2">
+                    <span class="text-2xl">✨</span>
+                    <span class="animate-trophy inline-block text-5xl" id="victory-icon">🏆</span>
+                    <span class="text-2xl">🎉</span>
+                  </div>
+                  <div class="inline-block px-3 py-0.5 rounded-full bg-cyan/20 border border-cyan/50 text-cyan font-mono text-[10px] uppercase tracking-widest mb-2">
+                    All-Reduce Complete · 112 / 112 Transfers
+                  </div>
+                  <h3 id="victory-title" class="text-xl font-display font-bold text-lavender">Run Finished!</h3>
+                  <p id="victory-stats" class="text-xs sm:text-sm text-softlav mt-1.5 leading-relaxed"></p>
+                  <div class="mt-4 flex flex-wrap justify-center gap-2">
+                    <button onclick="resetSim(); if (!simState.running) toggleSimPlay();" class="px-4 py-2 rounded-xl bg-gradient-to-r from-neonpink to-violet hover:opacity-95 text-lavender font-semibold text-xs transition-all neon-glow-pink active:scale-95">
+                      🔄 Play Again
+                    </button>
+                    <button onclick="cycleNextTreatment()" class="px-4 py-2 rounded-xl bg-cyan/20 hover:bg-cyan/30 border border-cyan/60 text-cyan font-semibold text-xs transition-all active:scale-95">
+                      ⚡ Try Next Mode
+                    </button>
+                    <button onclick="dismissVictory()" class="px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-violet/40 text-softlav text-xs transition-colors">
+                      Inspect
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Telemetry Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px bg-violet/35 border-t border-violet/45">
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-violet">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">Collective Time</div>
+                <div id="m-time" class="text-sm font-mono font-bold text-lavender mt-0.5">0.00 ms</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-cyan">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">Transfers</div>
+                <div id="m-transfers" class="text-sm font-mono font-bold text-cyan mt-0.5">0 / 112</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-amber">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">Queue NOTIFY</div>
+                <div id="m-q-notify" class="text-sm font-mono font-bold text-amber mt-0.5">0</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-neonpink">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">Sym NOTIFY</div>
+                <div id="m-s-notify" class="text-sm font-mono font-bold text-neonpink mt-0.5">0</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-magenta">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">Reroutes / VOQ</div>
+                <div id="m-reroutes" class="text-sm font-mono font-bold text-magenta mt-0.5">0 / 0</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-violet">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">CNPs Sent</div>
+                <div id="m-cnps" class="text-sm font-mono font-bold text-violet mt-0.5">0</div>
+              </div>
+              <div class="bg-gradient-to-b from-plum/90 to-void/95 p-2.5 border-t-2 border-cyan col-span-2 sm:col-span-1">
+                <div class="text-[10px] font-mono uppercase text-softlav/80">ns-3 Median CCT</div>
+                <div id="m-cct" class="text-sm font-mono font-bold text-lavender mt-0.5">21.84 ms</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: 8-Rank Ring Progress + Provenance Log -->
+          <div class="lg:col-span-4 flex flex-col gap-5">
+            <!-- 8-Rank Ring Progress -->
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan font-semibold">8-Rank Zigzag Ring</span>
+                <div class="flex items-center gap-2 text-[11px] font-mono">
+                  <span class="px-2 py-0.5 rounded bg-cyan/15 text-cyan">step_min: <strong id="m-stepmin">1</strong></span>
+                  <span class="px-2 py-0.5 rounded bg-neonpink/20 text-neonpink">α: <strong id="m-alpha">1</strong></span>
+                </div>
+              </div>
+              <div id="rank-bars" class="space-y-2"></div>
+            </div>
+
+            <!-- Scrolling Provenance Event Log -->
+            <div class="glass-card rounded-2xl p-4 flex-1 flex flex-col min-h-[230px]">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono uppercase tracking-wider text-softlav font-semibold">Teaching-Model Event Log</span>
+                <span id="log-mode-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-neonpink/25 text-neonpink font-semibold">SHARED CE</span>
+              </div>
+              <div id="sim-log" class="log-scroll flex-1 overflow-y-auto max-h-[215px] space-y-1.5 font-mono text-[11px] pr-1"></div>
+            </div>
+          </div>
+        </div>
+
+      <!-- ==================== SWITCH LOG CONSOLE (ns-3 trace replay) ==================== -->
+      <div class="mt-6">
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+            <div>
+              <div class="text-xs font-mono uppercase tracking-widest text-cyan font-semibold">Switch Log Console · ToR &amp; Spine</div>
+              <p class="text-[11px] text-softlav mt-1" id="swlog-src">Loading…</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <label class="text-softlav" for="swlog-switch">Switch</label>
+              <select id="swlog-switch" class="rounded-lg bg-void border border-violet/50 px-2 py-1 text-lavender">
+                <option value="all">All switches</option><option value="12">ToR 12</option><option value="13">ToR 13</option><option value="14">Spine 14</option><option value="15">Spine 15</option>
+              </select>
+              <label class="text-softlav" for="swlog-type">Event</label>
+              <select id="swlog-type" class="rounded-lg bg-void border border-violet/50 px-2 py-1 text-lavender">
+                <option value="all">All events</option><option value="0">CE marks</option><option value="1">CE arrivals</option><option value="2">NOTIFY</option><option value="3">Path exclusion</option><option value="4">Blocked decisions</option><option value="5">Path decisions</option>
+              </select>
+              <label class="inline-flex items-center gap-1 text-softlav"><input id="swlog-raw" type="checkbox" class="accent-pink-500"> raw ns-3</label>
+              <button id="swlog-pause" type="button" class="px-2.5 py-1 rounded-lg bg-plum border border-violet/50 text-lavender">Pause log</button>
+              <button id="swlog-dl" type="button" class="px-2.5 py-1 rounded-lg bg-plum border border-violet/50 text-lavender">Download</button>
+            </div>
+          </div>
+          <div id="swlog-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-3 text-[11px] font-mono"></div>
+          <div id="swlog" class="log-scroll h-[300px] overflow-y-auto rounded-xl border border-violet/40 p-3 font-mono text-[11.5px] leading-relaxed" style="background:#05030C" aria-live="off"></div>
+          <p class="text-[10.5px] text-softlav/80 mt-2">Paths: ToR 12 → ToR 13 uses path 519 (port 7, Spine 14) or 520 (port 8, Spine 15); ToR 13 → ToR 12 uses 263 (Spine 14) or 264 (Spine 15). CE causes: 1 = queue, 2 = Symphony, 3 = both. Time is ns-3 simulated time; the collective starts at 10 ms.</p>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: SYMPHONY FORMULA & EGRESS-AWARE LAB ==================== -->
+    <section id="formula-lab" data-page="formula-lab" class="page-view hidden max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
+      <div class="text-xs font-mono uppercase tracking-widest text-magenta mb-2">03 · Interactive Formula Lab</div>
+      <h2 class="text-2xl sm:text-4xl font-bold text-lavender mb-3">Symphony Selective Throttling &amp; Egress-Aware Gate</h2>
+      <p class="text-sm sm:text-base text-softlav max-w-3xl mb-8">
+        Original Symphony marks outpacing packets switch-wide even when no lagging packet is waiting on that egress port (92.3% of marks in our Fig. 4 reconstruction!). Play with the parameters below and fire 10 test packets to see how our <strong>Egress-Aware Gate</strong> and <strong>Local-α</strong> fix unnecessary throttling.
+      </p>
+
+      <div class="glass-card-pink rounded-2xl p-6 sm:p-8 grid md:grid-cols-12 gap-8 items-center">
+        <!-- Sliders & Toggles -->
+        <div class="md:col-span-6 space-y-5">
+          <div>
+            <div class="flex justify-between text-xs font-mono mb-1.5">
+              <span class="text-softlav">Adaptive <strong class="text-neonpink">α (alpha)</strong></span>
+              <span id="lab-alpha-val" class="text-lavender font-bold">20</span>
+            </div>
+            <input id="lab-alpha" type="range" min="1" max="100" value="20" class="w-full" oninput="updateFormulaLab()" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono mb-1.5">
+              <span class="text-softlav">Outpacing Packet <strong class="text-magenta">psn</strong></span>
+              <span id="lab-psn-val" class="text-lavender font-bold">60</span>
+            </div>
+            <input id="lab-psn" type="range" min="1" max="100" value="60" class="w-full" oninput="updateFormulaLab()" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono mb-1.5">
+              <span class="text-softlav">Lagging Step Progress <strong class="text-cyan">psn_rec</strong></span>
+              <span id="lab-psnrec-val" class="text-lavender font-bold">40</span>
+            </div>
+            <input id="lab-psnrec" type="range" min="1" max="100" value="40" class="w-full" oninput="updateFormulaLab()" />
+          </div>
+
+          <!-- Toggles -->
+          <div class="pt-3 border-t border-violet/30 space-y-2.5 text-xs">
+            <label class="flex items-center justify-between cursor-pointer bg-void/60 px-3.5 py-2.5 rounded-xl border border-violet/30">
+              <span class="font-medium text-lavender">Enable Egress-Aware Gate</span>
+              <input id="lab-egress-gate" type="checkbox" class="accent-neonpink w-4 h-4" onchange="updateFormulaLab()" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer bg-void/60 px-3.5 py-2.5 rounded-xl border border-violet/30">
+              <span class="font-medium text-softlav">Earlier-step packet queued on same egress port?</span>
+              <input id="lab-earlier-queued" type="checkbox" class="accent-cyan w-4 h-4" onchange="updateFormulaLab()" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer bg-void/60 px-3.5 py-2.5 rounded-xl border border-violet/30">
+              <span class="font-medium text-softlav">Use Local-α Adaptation (dampens non-contending α)</span>
+              <input id="lab-local-alpha" type="checkbox" class="accent-magenta w-4 h-4" onchange="updateFormulaLab()" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Equation & Roll 10 Packets -->
+        <div class="md:col-span-6 space-y-5">
+          <div class="bg-void/90 border border-violet/40 rounded-xl p-5">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-softlav mb-2">Marking Probability (gain = 0.01)</div>
+            <div id="lab-eq" class="font-mono text-sm sm:text-base text-cyan break-words">
+              p = min(1, 0.01 × 20 × 60 / 40) = <strong class="text-neonpink text-xl">0.30</strong>
+            </div>
+            <div class="w-full h-3.5 bg-plum rounded-full overflow-hidden border border-violet/40 mt-4">
+              <div id="lab-gauge" class="h-full bg-gradient-to-r from-violet via-magenta to-neonpink transition-all duration-200" style="width: 30%"></div>
+            </div>
+            <p id="lab-note" class="text-xs text-softlav mt-3 leading-relaxed">
+              Original Symphony marks with 30.0% probability even if no lagging packet is on this egress port.
+            </p>
+          </div>
+
+          <div class="bg-void/90 border border-violet/40 rounded-xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono font-semibold text-lavender">Monte Carlo Packet Roller</span>
+              <button onclick="rollTenPackets(true)" class="px-3.5 py-1.5 rounded-lg bg-neonpink hover:bg-hotpink text-lavender text-xs font-mono font-semibold transition-all active:scale-95 neon-glow-pink">
+                🎲 Roll 10 Test Packets!
+              </button>
+            </div>
+            <div id="lab-rolls" class="grid grid-cols-5 gap-2 font-mono text-[11px]"></div>
+            <div id="lab-roll-summary" class="text-xs font-mono text-softlav mt-3">Click the button to fire 10 outpacing packets!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: PACKET-LEVEL TRACE SCRUBBER (STEP L2 & STEP C) ==================== -->
+    <section id="traces" data-page="traces" class="page-view hidden py-10 sm:py-14 bg-obsidian/40">
+      <div class="max-w-5xl mx-auto px-5 sm:px-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <div class="text-xs font-mono uppercase tracking-widest text-neonpink mb-2">04 · ns-3 Packet-Level Causality</div>
+            <h2 class="text-2xl sm:text-4xl font-bold text-lavender">Microsecond Trace Scrubber</h2>
+            <p class="text-xs text-amber/90 mt-2 max-w-xl">Historical traces: these packet chains come from an earlier traced run with 55 µs DCQCN α updates (<code class="font-mono">docs/technical-bundle.md</code>). For 1 µs switch logs, use the Switch Log Console in the Live Simulator.</p>
+          </div>
+          <!-- Trace Switcher: Step L2 vs Step C -->
+          <div class="inline-flex bg-void/90 p-1 rounded-xl border border-violet/45 self-start">
+            <button id="trace-sel-c" onclick="selectTrace('C')" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-neonpink text-lavender neon-glow-pink transition-all">
+              Step C: Flow 68 → Flow 12 Reroute
+            </button>
+            <button id="trace-sel-l2" onclick="selectTrace('L2')" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-softlav hover:text-lavender transition-all">
+              Step L2: Packet 14355
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 sm:p-8">
+          <!-- Scrubber Bar -->
+          <div class="mb-6">
+            <div class="flex items-center justify-between text-xs font-mono text-softlav mb-2">
+              <span id="trace-start-lbl">27.861 ms</span>
+              <span id="trace-step-indicator" class="font-semibold text-cyan bg-void px-3 py-0.5 rounded-full border border-cyan/40">Event 1 of 6</span>
+              <span id="trace-end-lbl">27.925 ms</span>
+            </div>
+            <input id="trace-slider" type="range" min="0" max="5" step="1" value="0" class="w-full" oninput="setTraceStep(parseInt(this.value))" />
+            <div id="trace-pills" class="grid grid-cols-2 sm:grid-cols-6 gap-2 mt-3"></div>
+          </div>
+
+          <div class="grid md:grid-cols-12 gap-6 items-center">
+            <!-- Neon SVG Topology -->
+            <div class="md:col-span-7 bg-void/95 rounded-xl p-4 border border-violet/40">
+              <svg viewBox="0 0 520 245" class="w-full h-auto">
+                <!-- Links -->
+                <line id="t-link-14-l" x1="110" y1="122" x2="260" y2="55" stroke="#3D236B" stroke-width="3" />
+                <line id="t-link-14-r" x1="260" y1="55" x2="410" y2="122" stroke="#3D236B" stroke-width="3" />
+                <line id="t-link-15-l" x1="110" y1="122" x2="260" y2="188" stroke="#3D236B" stroke-width="3" />
+                <line id="t-link-15-r" x1="260" y1="188" x2="410" y2="122" stroke="#3D236B" stroke-width="3" />
+                <!-- NOTIFY Return Arc -->
+                <path id="t-notify-arc" d="M 410 142 Q 260 238 110 142" fill="none" stroke="#FF2A85" stroke-width="2.5" stroke-dasharray="6,5" opacity="0.15" />
+
+                <!-- Spine 14 -->
+                <rect x="195" y="28" width="130" height="48" rx="10" fill="#1B0F33" stroke="#FFB703" stroke-width="2" />
+                <text x="260" y="49" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">Spine 14 (Hotspot)</text>
+                <text x="260" y="65" text-anchor="middle" fill="#FFB703" font-size="10" font-family="JetBrains Mono, monospace">55 KB · 4 RED marks</text>
+
+                <!-- Spine 15 -->
+                <rect x="195" y="164" width="130" height="48" rx="10" fill="#1B0F33" stroke="#00F5D4" stroke-width="2" />
+                <text x="260" y="185" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">Spine 15 (Escape)</text>
+                <text x="260" y="201" text-anchor="middle" fill="#00F5D4" font-size="10" font-family="JetBrains Mono, monospace">43 KB · 0 RED marks</text>
+
+                <!-- ToR 12 -->
+                <rect x="42" y="98" width="84" height="48" rx="10" fill="#1B0F33" stroke="#9D4EDD" stroke-width="2" />
+                <text x="84" y="120" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">ToR 12</text>
+                <text x="84" y="135" text-anchor="middle" fill="#C7B8EA" font-size="10" font-family="JetBrains Mono, monospace">Source</text>
+
+                <!-- ToR 13 -->
+                <rect x="394" y="98" width="88" height="48" rx="10" fill="#1B0F33" stroke="#9D4EDD" stroke-width="2" />
+                <text x="438" y="120" text-anchor="middle" fill="#F8F4FF" font-size="12" font-family="Space Grotesk, sans-serif" font-weight="700">ToR 13</text>
+                <text x="438" y="135" text-anchor="middle" fill="#FF4DFF" font-size="10" font-family="JetBrains Mono, monospace">Dest + VOQ</text>
+
+                <!-- Exclusion Badge -->
+                <g id="t-badge-excl" opacity="0">
+                  <rect x="206" y="142" width="108" height="19" rx="9" fill="#FF2A85" />
+                  <text x="260" y="155" text-anchor="middle" fill="#F8F4FF" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">EXCLUDED 80 µs</text>
+                </g>
+
+                <!-- Active Packet -->
+                <circle id="t-pkt" cx="84" cy="122" r="7.5" fill="#FF2A85" stroke="#F8F4FF" stroke-width="2" />
+              </svg>
+            </div>
+
+            <!-- Event Details -->
+            <div class="md:col-span-5 space-y-4">
+              <div>
+                <span id="trace-tag" class="inline-block text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-neonpink/20 text-neonpink border border-neonpink/40 mb-2">ECN_PROV_MARK</span>
+                <h3 id="trace-title" class="text-xl font-bold text-lavender"></h3>
+                <p id="trace-desc" class="text-sm text-softlav leading-relaxed mt-2"></p>
+              </div>
+              <div class="bg-void/80 border border-cyan/35 rounded-xl p-4">
+                <div class="text-[11px] font-mono uppercase tracking-wider text-cyan font-semibold mb-1">In Separated Mode:</div>
+                <p id="trace-sep-note" class="text-xs text-softlav leading-relaxed"></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button onclick="setTraceStep(Math.max(0, currentTraceStep - 1))" class="px-3.5 py-1.5 rounded-lg bg-plum hover:bg-violet/35 border border-violet/40 text-xs font-medium text-lavender">← Prev</button>
+                <button onclick="setTraceStep(Math.min(ACTIVE_TRACE.length - 1, currentTraceStep + 1))" class="px-3.5 py-1.5 rounded-lg bg-neonpink hover:bg-hotpink text-xs font-semibold text-lavender">Next →</button>
+                <button id="trace-autoplay-btn" onclick="toggleTraceAutoplay()" class="px-3.5 py-1.5 rounded-lg bg-cyan/15 hover:bg-cyan/25 border border-cyan/50 text-xs font-mono font-semibold text-cyan">▶ Autoplay</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 5: EMPIRICAL RESULTS EXPLORER ==================== -->
+    <section id="results" data-page="results" class="page-view hidden max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
+      <div class="text-xs font-mono uppercase tracking-widest text-cyan mb-2">05 · Empirical Evidence</div>
+      <h2 class="text-2xl sm:text-4xl font-bold text-lavender mb-3">Interactive Results Explorer</h2>
+      <p class="text-sm sm:text-base text-softlav max-w-3xl mb-8">
+        All numbers come directly from our joint CSE 589 <a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener noreferrer" class="text-cyan hover:text-lavender underline decoration-cyan/50 underline-offset-2">ns-3 simulator codebase</a> (project contributors: Owen Schillaci and Sayee Naresh Kumar): the canonical 1,600-run Profile F matrix with 1 µs DCQCN α updates (<code class="font-mono text-cyan">results/submission/profile-f-1us</code>, 512 KiB → 4 MiB, seeds 1–10), the seed-1 feedback provenance replays, and the Figure 4 egress runs. The VOQ ordering audit and packet traces come from earlier 55 µs runs and are marked as historical.
+      </p>
+
+      <!-- Tabs -->
+      <div class="flex flex-wrap gap-2 mb-6">
+        <button id="tab-btn-baseline" onclick="switchResultsTab('baseline')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-neonpink text-lavender neon-glow-pink transition-all">
+          1. 512 KiB Results
+        </button>
+        <button id="tab-btn-chunks" onclick="switchResultsTab('chunks')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-plum border border-violet/40 text-softlav hover:text-lavender transition-colors">
+          2. Chunk Sizes &amp; Local-α (1,600 runs)
+        </button>
+        <button id="tab-btn-prov" onclick="switchResultsTab('prov')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-plum border border-violet/40 text-softlav hover:text-lavender transition-colors">
+          3. NOTIFY Provenance &amp; Ordering
+        </button>
+        <button id="tab-btn-fig4" onclick="switchResultsTab('fig4')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-plum border border-violet/40 text-softlav hover:text-lavender transition-colors">
+          4. Fig. 4 &amp; Egress-Aware (RQ1/RQ2)
+        </button>
+        <button id="tab-btn-repro" onclick="switchResultsTab('repro')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-plum border border-violet/40 text-softlav hover:text-lavender transition-colors">
+          5. Verification
+        </button>
+      </div>
+
+      <!-- TAB 1: 512 KiB Baseline -->
+      <div id="tab-panel-baseline" class="glass-card rounded-2xl p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h3 class="text-lg font-bold text-lavender">Median Collective Completion Time (ms) — 512 KiB</h3>
+            <p class="text-xs text-softlav mt-0.5">Lower is better · 10 paired seeds per scenario</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="renderBaselineChart('clean')" data-sc="clean" class="sc-btn px-3 py-1 rounded-full text-xs font-medium bg-void border border-violet/40 text-softlav">Clean</button>
+            <button onclick="renderBaselineChart('hotspot')" data-sc="hotspot" class="sc-btn px-3 py-1 rounded-full text-xs font-medium bg-void border border-violet/40 text-softlav">Hotspot</button>
+            <button onclick="renderBaselineChart('skew')" data-sc="skew" class="sc-btn px-3 py-1 rounded-full text-xs font-medium bg-void border border-violet/40 text-softlav">Rank Skew</button>
+            <button onclick="renderBaselineChart('both')" data-sc="both" class="sc-btn px-3 py-1 rounded-full text-xs font-semibold bg-cyan text-void">Hotspot + Skew</button>
+          </div>
+        </div>
+        <div id="baseline-chart-area" class="space-y-4"></div>
+        <div class="mt-6 pt-4 border-t border-violet/25 text-xs text-softlav flex flex-wrap gap-4 justify-between">
+          <span><strong class="text-lavender">Finding:</strong> Both combinations beat both ECMP baselines in 40/40 paired runs at 512 KiB (median 18–29% faster), while standalone ConWeave beats both combos in <strong class="text-cyan">7/10</strong> seeds under rank skew.</span>
+          <span class="font-mono text-neonpink">Separated vs Shared: 17/40 wins</span>
+        </div>
+      </div>
+
+      <!-- TAB 2: Larger Chunks & Local-Alpha -->
+      <div id="tab-panel-chunks" class="hidden glass-card rounded-2xl p-6 sm:p-8">
+        <h3 class="text-lg font-bold text-lavender mb-1">Larger Chunks: Egress-Aware Marking Drives the Gain</h3>
+        <p class="text-xs text-softlav mb-6">Paired wins out of 40 scenario × seed comparisons in the 1,600-run matrix (1 µs DCQCN).</p>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="space-y-4">
+            <h4 class="text-xs font-mono uppercase tracking-wider text-cyan font-semibold">Egress-Aware Local-α Win Rates (out of 40)</h4>
+            <div id="local-alpha-bars" class="space-y-3"></div>
+          </div>
+          <div class="space-y-4">
+            <h4 class="text-xs font-mono uppercase tracking-wider text-neonpink font-semibold">Separated vs. Shared CE Split (out of 40)</h4>
+            <div id="sep-vs-shared-bars" class="space-y-3"></div>
+            <p class="text-xs text-softlav bg-void/70 border border-violet/35 rounded-xl p-3.5 leading-relaxed">
+              Separated vs. Shared stays near or below 50/50 at every chunk size (medians within ±4%). <strong class="text-cyan">Egress-aware local-α</strong> beats original Symphony (36–37/40) and standalone ConWeave (29–34/40) at 2–4 MiB. Most of that comes from the egress gate: with the gate already on, local α vs switch-wide α is not consistent (12–20/40).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Step A4 Provenance & C3 Audit -->
+      <div id="tab-panel-prov" class="hidden glass-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div>
+          <h3 class="text-lg font-bold text-lavender mb-1">NOTIFY Provenance at ToR 13 (512 KiB, Hotspot + Skew, Seed 1)</h3>
+          <p class="text-xs text-softlav mb-5">Direct proof that feedback separation cleanly eliminates Symphony-only NOTIFYs.</p>
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div class="bg-void/80 border border-cyan/35 rounded-xl p-5">
+              <div class="text-xs font-mono text-cyan uppercase">Queue-Only CE → NOTIFY</div>
+              <div class="flex items-baseline gap-2.5 mt-2">
+                <span class="text-2xl font-display font-bold text-lavender">244</span>
+                <span class="text-xs font-mono text-softlav">Shared</span>
+                <span class="text-violet">→</span>
+                <span class="text-2xl font-display font-bold text-cyan">312</span>
+                <span class="text-xs font-mono text-cyan">Separated</span>
+              </div>
+              <p class="text-xs text-softlav mt-2">Real congestion signals still reach ConWeave in both modes.</p>
+            </div>
+            <div class="bg-neonpink/10 border border-neonpink/50 rounded-xl p-5">
+              <div class="text-xs font-mono text-neonpink uppercase font-semibold">Symphony-Only CE → NOTIFY</div>
+              <div class="flex items-baseline gap-2.5 mt-2">
+                <span class="text-2xl font-display font-bold text-neonpink">225</span>
+                <span class="text-xs font-mono text-neonpink">Shared</span>
+                <span class="text-violet">→</span>
+                <span class="text-2xl font-display font-bold text-cyan">0</span>
+                <span class="text-xs font-mono text-cyan">Separated</span>
+              </div>
+              <p class="text-xs text-softlav mt-2"><strong class="text-lavender">354 Symphony-only marked packets</strong> reached a destination ToR with no NOTIFY, while DCQCN still received CNPs.</p>
+            </div>
+            <div class="bg-void/80 border border-violet/40 rounded-xl p-5">
+              <div class="text-xs font-mono text-magenta uppercase">Both-Cause CE → NOTIFY</div>
+              <div class="flex items-baseline gap-2.5 mt-2">
+                <span class="text-2xl font-display font-bold text-lavender">6</span>
+                <span class="text-xs font-mono text-softlav">Shared</span>
+                <span class="text-violet">→</span>
+                <span class="text-2xl font-display font-bold text-cyan">3</span>
+                <span class="text-xs font-mono text-cyan">Separated</span>
+              </div>
+              <p class="text-xs text-softlav mt-2">Packets marked by both queue RED and Symphony still trigger NOTIFY.</p>
+            </div>
+          </div>
+          <div class="mt-4 bg-void/75 border border-violet/35 rounded-xl p-4 text-xs text-softlav leading-relaxed">
+            <strong class="text-lavender">Why CCT changes little despite 225 false NOTIFYs:</strong> Across the four seed-1 shared-CE replays, only <span class="font-mono font-semibold text-neonpink">1–9 path changes per run</span> followed a Symphony-only exclusion of the first candidate. Most exclusions expire before a reply timeout triggers a path decision. Source: <code class="font-mono">profile-f-feedback-1us</code>.
+          </div>
+        </div>
+
+        <div class="bg-void/80 border border-amber/40 rounded-xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-mono uppercase tracking-wider text-amber font-semibold">VOQ Ordering Audit · historical 55 µs runs</span>
+            <span class="text-xs font-mono text-cyan">0 Lost · 0 Duplicated across 570 QPs</span>
+          </div>
+          <p class="text-xs sm:text-sm text-softlav leading-relaxed">
+            Under hotspot load, <code class="font-mono text-lavender">TAIL</code> occasionally arrived 16–32 µs later than estimated, causing the 16 µs VOQ backup timer to flush early (<strong class="text-amber">15 timer flushes across 14 of 200 baseline runs</strong>). The receiver detected the gap, sent a NACK, and the sender repaired the missing prefix cleanly—occurring in plain ConWeave as well, confirming Symphony does not cause packet loss.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 4: Symphony Figure 4 Reconstruction & Egress-Aware Evaluation (RQ1 & RQ2) -->
+      <div id="tab-panel-fig4" class="hidden glass-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-lavender">Symphony Figure 4 Reconstruction &amp; Egress-Aware Evaluation</h3>
+            <p class="text-xs text-softlav mt-0.5">32 hosts · 4 Spines × 4 ToRs · 4×10 Gb/s · 1 µs delay · 4 parallel Ring AllReduces · 8 MB chunks · 7,936 transfers</p>
+          </div>
+          <span class="text-xs font-mono px-3 py-1 rounded-full bg-violet/25 border border-violet/50 text-lavender self-start">RQ1 &amp; RQ2</span>
+        </div>
+
+        <div class="grid md:grid-cols-12 gap-6 items-center">
+          <!-- Left: RQ1 Comparison Cards -->
+          <div class="md:col-span-5 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-void/80 border border-violet/40 rounded-xl p-4 text-center">
+                <div class="text-[11px] font-mono uppercase text-softlav">Published Fig. 4</div>
+                <div class="text-2xl font-display font-bold text-cyan mt-1">~30%</div>
+                <div class="text-[11px] text-softlav mt-1">Faster CCT · overlap 24–35 → 3–6</div>
+              </div>
+              <div class="bg-neonpink/10 border border-neonpink/50 rounded-xl p-4 text-center">
+                <div class="text-[11px] font-mono uppercase text-neonpink">Our ns-3 Rebuild</div>
+                <div class="text-2xl font-display font-bold text-neonpink mt-1">+7.30%</div>
+                <div class="text-[11px] text-softlav mt-1">Slower CCT vs. ECMP + DCQCN</div>
+              </div>
+            </div>
+            <div class="bg-void/75 border border-violet/35 rounded-xl p-4 text-xs text-softlav leading-relaxed">
+              <strong class="text-lavender">RQ1 Finding:</strong> Our baseline showed less severe step misalignment than the paper's setup. Even though Symphony reduced misalignment, <strong class="text-neonpink">switch-wide marking throttled non-contending flows</strong> and increased CCT—motivating our Egress-Aware gate (RQ2).
+            </div>
+          </div>
+
+          <!-- Right: RQ2 Egress-Aware Bar Chart -->
+          <div class="md:col-span-7 bg-void/80 border border-violet/40 rounded-xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase tracking-wider text-cyan font-semibold">RQ2 · Egress-Aware Symphony CCT (ms)</span>
+              <span class="text-[11px] font-mono text-softlav">Lower is better</span>
+            </div>
+            <div id="fig4-chart-area" class="space-y-3.5"></div>
+            <div class="pt-3 border-t border-violet/25 text-xs text-softlav flex flex-wrap justify-between gap-2">
+              <span><strong class="text-cyan">Egress-Gated Symphony:</strong> 16.3% faster than DCQCN, 22.0% faster than Adaptive Symphony (seed 1).</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: Step A Simulator Reproduction Checklist -->
+      <div id="tab-panel-repro" class="hidden glass-card rounded-2xl p-6 sm:p-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-lavender">Artifact Verification Record</h3>
+            <p class="text-xs text-softlav mt-0.5">From <code class="font-mono text-cyan">docs/reproduction.md</code> and <code class="font-mono text-cyan">results/README.md</code> on the <code class="font-mono text-cyan">submission-cleanup</code> branch</p>
+          </div>
+          <span class="text-xs font-mono px-3 py-1 rounded-full bg-cyan/20 border border-cyan/50 text-cyan font-semibold self-start">CHECKED</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-violet/40 font-mono text-[11px] uppercase text-softlav">
+                <th class="py-2.5 pr-4">Check</th>
+                <th class="py-2.5 pr-4">Result</th>
+                <th class="py-2.5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-violet/20 text-softlav">
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Profile F matrix (1 µs DCQCN)</td><td class="py-3 pr-4 font-mono text-xs">1,600 / 1,600 runs completed</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-cyan/20 text-cyan font-mono text-[11px] font-bold">PASS</span></td></tr>
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Transfer &amp; dependency ledgers</td><td class="py-3 pr-4 font-mono text-xs">179,200 transfers · 166,400 dependency releases</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-cyan/20 text-cyan font-mono text-[11px] font-bold">PASS</span></td></tr>
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Smoke tests</td><td class="py-3 pr-4 font-mono text-xs">Five-treatment Profile F smoke · 64 KiB Figure 4 pair</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-cyan/20 text-cyan font-mono text-[11px] font-bold">PASS</span></td></tr>
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Provenance replays</td><td class="py-3 pr-4 font-mono text-xs">8 / 8 cases match their matrix rows exactly</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-cyan/20 text-cyan font-mono text-[11px] font-bold">EXACT</span></td></tr>
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Python &amp; C++ tests</td><td class="py-3 pr-4 font-mono text-xs">16 Python tests (full fixtures) · 6 targeted C++ cases</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-cyan/20 text-cyan font-mono text-[11px] font-bold">PASS</span></td></tr>
+              <tr><td class="py-3 pr-4 text-lavender font-medium">Binary source revision</td><td class="py-3 pr-4 font-mono text-xs">Not recorded · archived checkout head cec722a</td><td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full bg-amber/20 text-amber font-mono text-[11px] font-bold">GAP</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 6: KEY TAKEAWAYS & LIMITATIONS ==================== -->
+    <section id="takeaways" data-page="takeaways" class="page-view hidden max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
+      <div class="text-xs font-mono uppercase tracking-widest text-magenta mb-2">06 · Conclusion</div>
+      <h2 class="text-2xl sm:text-4xl font-bold text-lavender mb-8">Key Takeaways</h2>
+
+      <div class="grid md:grid-cols-3 gap-6 mb-12">
+        <div class="glass-card-pink rounded-2xl p-6 border-t-4 border-t-neonpink">
+          <div class="font-display text-3xl font-bold text-neonpink mb-3">01</div>
+          <h3 class="text-lg font-bold text-lavender mb-2">Shared CE creates ambiguity</h3>
+          <p class="text-sm text-softlav leading-relaxed">
+            A Symphony progress mark can be interpreted by ConWeave as path congestion, triggering 80 µs path exclusions even when the spine is uncongested.
+          </p>
+        </div>
+        <div class="glass-card-cyan rounded-2xl p-6 border-t-4 border-t-cyan">
+          <div class="font-display text-3xl font-bold text-cyan mb-3">02</div>
+          <h3 class="text-lg font-bold text-lavender mb-2">Separation fixes NOTIFY</h3>
+          <p class="text-sm text-softlav leading-relaxed">
+            In separated mode, Symphony-only marks trigger 0 ConWeave NOTIFYs (1,269 → 0 across the four seed-1 replays) while DCQCN still receives CNPs and slows outpacing senders.
+          </p>
+        </div>
+        <div class="glass-card rounded-2xl p-6 border-t-4 border-t-magenta">
+          <div class="font-display text-3xl font-bold text-magenta mb-3">03</div>
+          <h3 class="text-lg font-bold text-lavender mb-2">Egress-aware marking is the bigger win</h3>
+          <p class="text-sm text-softlav leading-relaxed">
+            Egress-aware local-α marking beats original Symphony in 144/160 matched pairs and standalone ConWeave in 117/160, whereas separated vs. shared wins only 74/160.
+          </p>
+        </div>
+      </div>
+
+      <!-- Limitations Strip -->
+      <div class="glass-card rounded-2xl p-6 mb-8">
+        <h3 class="text-sm font-mono uppercase tracking-wider text-amber font-semibold mb-4">Limitations &amp; Scope</h3>
+        <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs text-softlav leading-relaxed">
+          <div>
+            <span class="inline-block font-mono text-lavender font-semibold mb-1">Topology</span><br />
+            One 2-rack fabric (2 ToRs, 2 Spines); larger multi-tier fabrics may behave differently.
+          </div>
+          <div>
+            <span class="inline-block font-mono text-lavender font-semibold mb-1">Collective</span><br />
+            One 8-rank ring all-reduce workload; other collectives (e.g., all-to-all) not evaluated.
+          </div>
+          <div>
+            <span class="inline-block font-mono text-lavender font-semibold mb-1">Simulator</span><br />
+            ns-3 packet-level simulation; not a production RDMA NIC or hardware switch deployment.
+          </div>
+          <div>
+            <span class="inline-block font-mono text-lavender font-semibold mb-1">Evidence</span><br />
+            Packet-level causality from selected traces; aggregate metrics use 10 paired seeds per setting.
+          </div>
+        </div>
+      </div>
+
+      <!-- Codebase & Research Credits Card -->
+      <div class="glass-card-pink rounded-2xl p-6 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <h3 class="text-sm font-mono uppercase tracking-wider text-neonpink font-semibold">Codebase &amp; Research Credits</h3>
+          <span class="text-[11px] font-mono text-softlav/80">University of Michigan · CSE 589</span>
+        </div>
+        <div class="grid md:grid-cols-3 gap-4 text-xs leading-relaxed">
+          <div class="bg-void/75 border border-neonpink/35 rounded-xl p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-neonpink font-semibold mb-1.5">Interactive Blogpost &amp; Web Simulator</div>
+            <div class="text-lavender font-semibold mb-1">Jaya Singh</div>
+            <p class="text-softlav mb-2.5">Interactive blogpost, live Profile F browser simulation, Formula Lab, trace scrubbers, and verification analysis.</p>
+            <a href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/website/simulator" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 font-mono text-[11px] text-cyan hover:text-lavender transition-colors">
+              <span>github.com/JayaSinghRathore/CSE589-Final-Project-Website</span><span>↗</span>
+            </a>
+          </div>
+          <div class="bg-void/75 border border-violet/40 rounded-xl p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-cyan font-semibold mb-1.5">Joint CSE 589 Research &amp; ns-3 Codebase</div>
+            <div class="text-lavender font-semibold mb-1">Jaya Singh · contributors: Owen Schillaci, Sayee Naresh Kumar</div>
+            <p class="text-softlav mb-2.5">Underlying ns-3 simulator, Symphony / Egress-Aware / Local-α implementation, provenance logging, and Profile F experiments.</p>
+            <a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 font-mono text-[11px] text-neonpink hover:text-lavender transition-colors">
+              <span>github.com/OwenSchillaci/Conweave-Symphony</span><span>↗</span>
+            </a>
+          </div>
+          <div class="bg-void/75 border border-violet/40 rounded-xl p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-magenta font-semibold mb-1.5">Prior Works Referenced</div>
+            <div class="text-lavender font-semibold mb-1">Symphony &amp; ConWeave</div>
+            <p class="text-softlav">
+              Built upon <strong class="text-lavender">Symphony</strong> (arXiv:2604.16880v1) selective collective throttling and <strong class="text-lavender">ConWeave</strong> (SIGCOMM '23) adaptive rerouting with VOQ reordering.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== PAGE-TO-PAGE PAGINATION BAR ==================== -->
+  <div class="border-t border-violet/30 bg-obsidian/80 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-4">
+      <button id="pager-prev" onclick="stepPage(-1)" class="px-4 py-2.5 rounded-xl bg-plum hover:bg-violet/35 border border-violet/45 text-xs sm:text-sm font-medium text-lavender transition-all disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-2">
+        <span>←</span>
+        <span id="pager-prev-label">Previous</span>
+      </button>
+
+      <div class="flex flex-col items-center gap-1.5">
+        <div id="pager-dots" class="flex items-center gap-2"></div>
+        <span id="pager-counter" class="text-[11px] font-mono text-softlav">Page 1 of 6</span>
+      </div>
+
+      <button id="pager-next" onclick="stepPage(1)" class="px-4 py-2.5 rounded-xl bg-neonpink hover:bg-hotpink text-xs sm:text-sm font-semibold text-lavender transition-all neon-glow-pink disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-2">
+        <span id="pager-next-label">Live Simulator</span>
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-violet/25 bg-void/90 py-5 px-5 text-center text-xs text-softlav/80">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>Interactive Blogpost &amp; Profile F Web Simulator by <strong class="text-lavender">Jaya Singh</strong></span>
+      <div class="flex items-center gap-4 font-mono text-[11px]">
+        <a href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/website/simulator" target="_blank" rel="noopener noreferrer" class="text-cyan hover:text-lavender transition-colors">Source ↗</a>
+        <a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener noreferrer" class="text-neonpink hover:text-lavender transition-colors">ns-3 Codebase ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== FLOATING CARTOON VOICE SPEECH BUBBLE ==================== -->
+  <div id="mario-bubble" class="bubble-hidden fixed bottom-5 right-5 z-50 max-w-xs sm:max-w-sm flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-plum/95 via-obsidian/95 to-void/95 border-2 border-amber/80 shadow-[0_10px_30px_rgba(9,5,20,0.85),0_0_20px_rgba(255,183,3,0.35)]">
+    <!-- Cute Retro Red-Cap Cartoon Mascot SVG -->
+    <div class="animate-mario-bob shrink-0 w-11 h-11 rounded-full bg-amber/20 border border-amber/70 flex items-center justify-center">
+      <svg viewBox="0 0 48 48" class="w-9 h-9" aria-hidden="true">
+        <!-- Red Cap -->
+        <path d="M9 21 C9 10, 39 10, 39 21 Z" fill="#E63946" stroke="#F8F4FF" stroke-width="1.5" />
+        <rect x="7" y="19" width="34" height="4.5" rx="2.2" fill="#D62828" />
+        <!-- White Cap Emblem -->
+        <circle cx="24" cy="14.5" r="4.2" fill="#F8F4FF" />
+        <text x="24" y="16.7" text-anchor="middle" fill="#E63946" font-size="6.5" font-family="Space Grotesk, sans-serif" font-weight="800">M</text>
+        <!-- Face -->
+        <circle cx="24" cy="29" r="10.5" fill="#FFCB9A" />
+        <!-- Eyes -->
+        <circle cx="20.5" cy="26.5" r="1.6" fill="#090514" />
+        <circle cx="27.5" cy="26.5" r="1.6" fill="#090514" />
+        <!-- Nose -->
+        <ellipse cx="24" cy="29.5" rx="3" ry="2.2" fill="#F4A261" />
+        <!-- Mustache -->
+        <path d="M16.5 32.5 Q20 30.2 24 32 Q28 30.2 31.5 32.5 Q28 35.5 24 33.8 Q20 35.5 16.5 32.5 Z" fill="#3B2114" />
+      </svg>
+    </div>
+    <div class="min-w-0">
+      <div class="text-[10px] font-mono uppercase tracking-wider text-amber font-bold">Arcade Guide</div>
+      <p id="mario-bubble-text" class="text-xs sm:text-sm text-lavender font-medium leading-snug"></p>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT: INTERACTIVITY & LIVE SIMULATOR ==================== -->
+  <script>
+    /* =========================================================================
+       0. MULTI-PAGE ROUTER (Pages instead of scrolling)
+       ========================================================================= */
+    const PAGES = [
+      { id: 'story',       label: 'Story' },
+      { id: 'simulator',   label: 'Live Simulator' },
+      { id: 'formula-lab', label: 'Formula Lab' },
+      { id: 'traces',      label: 'Packet Traces' },
+      { id: 'results',     label: 'Empirical Results' },
+      { id: 'takeaways',   label: 'Takeaways' }
+    ];
+    let currentPage = 'story';
+
+    function navigateTo(pageId, updateHash = true) {
+      const idx = PAGES.findIndex(p => p.id === pageId);
+      if (idx === -1) pageId = 'story';
+      const activeIdx = idx === -1 ? 0 : idx;
+      currentPage = pageId;
+
+      // Toggle visible page
+      document.querySelectorAll('.page-view').forEach(sec => {
+        sec.classList.toggle('hidden', sec.dataset.page !== currentPage);
+      });
+
+      // Highlight top & mobile nav links
+      document.querySelectorAll('.nav-link').forEach(el => {
+        const isActive = el.dataset.nav === currentPage;
+        if (isActive) {
+          el.classList.add('bg-neonpink/20', 'text-neonpink', 'border', 'border-neonpink/50', 'font-semibold');
+          el.classList.remove('text-softlav', 'hover:text-lavender', 'border-transparent');
+        } else {
+          el.classList.remove('bg-neonpink/20', 'text-neonpink', 'border', 'border-neonpink/50', 'font-semibold');
+          el.classList.add('text-softlav', 'hover:text-lavender', 'border-transparent');
+        }
+      });
+
+      // Update Prev / Next Pager
+      const prevBtn = document.getElementById('pager-prev');
+      const nextBtn = document.getElementById('pager-next');
+      const prevLbl = document.getElementById('pager-prev-label');
+      const nextLbl = document.getElementById('pager-next-label');
+      const counter = document.getElementById('pager-counter');
+      const dots = document.getElementById('pager-dots');
+
+      prevBtn.disabled = activeIdx === 0;
+      nextBtn.disabled = activeIdx === PAGES.length - 1;
+      prevLbl.textContent = activeIdx > 0 ? PAGES[activeIdx - 1].label : 'Start';
+      nextLbl.textContent = activeIdx < PAGES.length - 1 ? PAGES[activeIdx + 1].label : 'Done';
+      counter.textContent = `Page ${activeIdx + 1} of ${PAGES.length} · ${PAGES[activeIdx].label}`;
+
+      dots.innerHTML = PAGES.map((p, i) => `
+        <button onclick="navigateTo('${p.id}')" title="${p.label}"
+          class="h-2 rounded-full transition-all ${i === activeIdx ? 'w-6 bg-neonpink neon-glow-pink' : 'w-2 bg-violet/50 hover:bg-softlav'}">
+        </button>
+      `).join('');
+
+      if (updateHash && window.location.hash !== '#' + currentPage) {
+        try {
+          history.pushState(null, '', '#' + currentPage);
+        } catch (e) {
+          window.location.hash = currentPage;
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'instant' });
+
+      // Ensure simulator canvas sizes properly when its page becomes visible
+      if (currentPage === 'simulator') {
+        requestAnimationFrame(() => resizeCanvas());
+      } else if (currentPage === 'story') {
+        fireInspectorPacket('symphony');
+      }
+    }
+
+    function stepPage(delta) {
+      const idx = PAGES.findIndex(p => p.id === currentPage);
+      const nextIdx = Math.max(0, Math.min(PAGES.length - 1, idx + delta));
+      navigateTo(PAGES[nextIdx].id);
+    }
+
+    /* =========================================================================
+       1. INTERACTIVE MECHANISM INSPECTOR (Animated SVG)
+       ========================================================================= */
+    let inspectorMode = 'shared';
+    let inspectorAnimId = null;
+
+    function setInspectorMode(mode) {
+      inspectorMode = mode;
+      const bSh = document.getElementById('insp-mode-shared');
+      const bSp = document.getElementById('insp-mode-sep');
+      if (mode === 'shared') {
+        bSh.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-neonpink text-lavender neon-glow-pink';
+        bSp.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-softlav hover:text-lavender';
+      } else {
+        bSp.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyan text-void neon-glow-cyan';
+        bSh.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-softlav hover:text-lavender';
+      }
+      fireInspectorPacket('symphony', true);
+    }
+
+    function fireInspectorPacket(cause, fromUser = false) {
+      if (inspectorAnimId) cancelAnimationFrame(inspectorAnimId);
+
+      if (fromUser) {
+        playSfx(cause === 'queue' ? 'fire' : 'jump');
+        if (cause === 'symphony' && inspectorMode === 'shared') {
+          speakMario("Mamma mia! Same bit, two meanings! Let's-a see what happens.");
+        } else if (cause === 'symphony' && inspectorMode === 'separated') {
+          speakMario("Okey-dokey! Keeping the healthy spine open.");
+        } else {
+          speakMario("Watch out! Real queue congestion ahead!");
+        }
+      }
+
+      const dataPkt = document.getElementById('insp-data-pkt');
+      const notifyPkt = document.getElementById('insp-notify-pkt');
+      const cnpPkt = document.getElementById('insp-cnp-pkt');
+      const notifyPath = document.getElementById('insp-notify-path');
+      const cnpPath = document.getElementById('insp-cnp-path');
+      const gateBadge = document.getElementById('insp-gate-badge');
+      const gateText = document.getElementById('insp-gate-text');
+      const exclBadge = document.getElementById('insp-excl-badge');
+      const tor12Sub = document.getElementById('insp-tor12-sub');
+      const cwCard = document.getElementById('insp-cw-card');
+      const cwBadge = document.getElementById('insp-cw-badge');
+      const cwDesc = document.getElementById('insp-cw-desc');
+
+      const willNotify = (cause === 'queue') || (cause === 'symphony' && inspectorMode === 'shared');
+      dataPkt.setAttribute('fill', cause === 'queue' ? '#FFB703' : '#FF2A85');
+      dataPkt.setAttribute('opacity', '1');
+      notifyPkt.setAttribute('opacity', '0');
+      cnpPkt.setAttribute('opacity', '0');
+      gateBadge.setAttribute('opacity', '0');
+      exclBadge.setAttribute('opacity', '0');
+      notifyPath.setAttribute('opacity', '0.2');
+      cnpPath.setAttribute('opacity', '0.2');
+      tor12Sub.textContent = 'Path Open';
+      tor12Sub.setAttribute('fill', '#00F5D4');
+
+      // Update descriptive cards
+      if (cause === 'symphony' && inspectorMode === 'shared') {
+        cwCard.className = 'rounded-xl p-4 bg-obsidian/90 border border-neonpink/60 transition-all';
+        cwBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-neonpink text-lavender font-semibold';
+        cwBadge.textContent = 'FALSE NOTIFY → 80 µs BLOCK';
+        cwDesc.innerHTML = 'Shared CE cannot tell why <code class="font-mono text-lavender">CE=1</code> was set. Dest ToR 13 fires a ConWeave <code class="font-mono text-lavender">NOTIFY</code>, excluding a healthy spine for 80 µs!';
+      } else if (cause === 'symphony' && inspectorMode === 'separated') {
+        cwCard.className = 'rounded-xl p-4 bg-obsidian/90 border border-cyan/60 transition-all';
+        cwBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan text-void font-semibold';
+        cwBadge.textContent = 'NOTIFY SUPPRESSED';
+        cwDesc.innerHTML = 'Provenance gate sees a <strong>Symphony-only</strong> mark and suppresses <code class="font-mono text-lavender">NOTIFY</code>. The healthy spine stays open while DCQCN still slows H0!';
+      } else {
+        cwCard.className = 'rounded-xl p-4 bg-obsidian/90 border border-amber/60 transition-all';
+        cwBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber text-void font-semibold';
+        cwBadge.textContent = 'VALID NOTIFY → 80 µs BLOCK';
+        cwDesc.innerHTML = 'Real queue congestion detected. In <strong>both</strong> Shared and Separated modes, ConWeave sends <code class="font-mono text-lavender">NOTIFY</code> to exclude the busy spine for 80 µs.';
+      }
+
+      const start = performance.now();
+      const duration = 2200;
+
+      function tick(now) {
+        const p = Math.min(1, (now - start) / duration);
+        if (p < 0.48) {
+          // Forward data packet H0 (80) -> H4 (667)
+          const u = p / 0.48;
+          dataPkt.setAttribute('cx', 80 + (667 - 80) * u);
+          if (u > 0.65) {
+            gateBadge.setAttribute('opacity', '1');
+            gateText.textContent = willNotify ? 'NOTIFY FIRED' : 'NOTIFY SUPPRESSED';
+            gateBadge.querySelector('rect').setAttribute('fill', willNotify ? (cause === 'queue' ? '#FFB703' : '#FF2A85') : '#00F5D4');
+          }
+        } else {
+          // Return CNP (always) and NOTIFY (if willNotify)
+          dataPkt.setAttribute('opacity', '0');
+          const u = (p - 0.48) / 0.52;
+          // CNP quadratic bezier: (655,95) -> (375,210) -> (95,95)
+          cnpPath.setAttribute('opacity', '0.85');
+          cnpPkt.setAttribute('opacity', '1');
+          const cxC = (1 - u) * (1 - u) * 655 + 2 * (1 - u) * u * 375 + u * u * 95;
+          const cyC = (1 - u) * (1 - u) * 95  + 2 * (1 - u) * u * 210 + u * u * 95;
+          cnpPkt.setAttribute('cx', cxC);
+          cnpPkt.setAttribute('cy', cyC);
+
+          if (willNotify) {
+            notifyPath.setAttribute('opacity', '0.9');
+            notifyPath.setAttribute('stroke', cause === 'queue' ? '#FFB703' : '#FF2A85');
+            notifyPkt.setAttribute('opacity', '1');
+            notifyPkt.setAttribute('fill', cause === 'queue' ? '#FFB703' : '#FF2A85');
+            const cxN = (1 - u) * (1 - u) * 465 + 2 * (1 - u) * u * 360 + u * u * 255;
+            const cyN = (1 - u) * (1 - u) * 95  + 2 * (1 - u) * u * 155 + u * u * 95;
+            notifyPkt.setAttribute('cx', cxN);
+            notifyPkt.setAttribute('cy', cyN);
+            if (u > 0.85) {
+              exclBadge.setAttribute('opacity', '1');
+              tor12Sub.textContent = 'EXCLUDED 80 µs';
+              tor12Sub.setAttribute('fill', '#FF2A85');
+            }
+          }
+        }
+        if (p < 1) inspectorAnimId = requestAnimationFrame(tick);
+      }
+      inspectorAnimId = requestAnimationFrame(tick);
+    }
+
+    /* =========================================================================
+       2. ROBUST, PLAYFUL, ACCURATE LIVE PROFILE F SIMULATOR
+       ========================================================================= */
+    // Median CCT (ms) over seeds 1-10 from the canonical ns-3 matrix
+    // (OwenSchillaci/Conweave-Symphony, branch submission-cleanup, results/submission/profile-f-1us/runs.csv).
+    // local_alpha = conweave-symphony-egress-alpha-separated.
+    const MEASURED_CCT = {"512K": {"clean": {"ecmp_dcqcn": 22.13, "ecmp_sym": 22.2, "conweave": 17.22, "shared": 17.15, "separated": 17.66, "local_alpha": 16.48}, "hotspot": {"ecmp_dcqcn": 27.88, "ecmp_sym": 28.96, "conweave": 20.12, "shared": 20.41, "separated": 20.94, "local_alpha": 19.42}, "skew": {"ecmp_dcqcn": 22.46, "ecmp_sym": 21.8, "conweave": 17.11, "shared": 17.54, "separated": 17.92, "local_alpha": 16.78}, "both": {"ecmp_dcqcn": 27.9, "ecmp_sym": 29.12, "conweave": 19.89, "shared": 20.89, "separated": 20.73, "local_alpha": 19.74}}, "1M": {"clean": {"ecmp_dcqcn": 44.57, "ecmp_sym": 45.18, "conweave": 33.46, "shared": 33.96, "separated": 34.06, "local_alpha": 33.16}, "hotspot": {"ecmp_dcqcn": 51.48, "ecmp_sym": 51.84, "conweave": 37.03, "shared": 38.0, "separated": 37.69, "local_alpha": 36.14}, "skew": {"ecmp_dcqcn": 44.82, "ecmp_sym": 45.31, "conweave": 33.56, "shared": 34.98, "separated": 35.19, "local_alpha": 32.63}, "both": {"ecmp_dcqcn": 51.38, "ecmp_sym": 51.79, "conweave": 36.34, "shared": 38.72, "separated": 37.91, "local_alpha": 36.66}}, "2M": {"clean": {"ecmp_dcqcn": 90.2, "ecmp_sym": 91.24, "conweave": 67.1, "shared": 67.46, "separated": 67.12, "local_alpha": 64.91}, "hotspot": {"ecmp_dcqcn": 93.71, "ecmp_sym": 95.04, "conweave": 70.78, "shared": 71.79, "separated": 71.39, "local_alpha": 68.01}, "skew": {"ecmp_dcqcn": 90.17, "ecmp_sym": 91.59, "conweave": 67.31, "shared": 67.61, "separated": 68.15, "local_alpha": 63.58}, "both": {"ecmp_dcqcn": 95.17, "ecmp_sym": 94.66, "conweave": 69.57, "shared": 71.6, "separated": 71.94, "local_alpha": 70.32}}, "4M": {"clean": {"ecmp_dcqcn": 183.51, "ecmp_sym": 181.89, "conweave": 140.06, "shared": 136.06, "separated": 133.4, "local_alpha": 128.25}, "hotspot": {"ecmp_dcqcn": 176.2, "ecmp_sym": 183.98, "conweave": 137.55, "shared": 136.34, "separated": 137.33, "local_alpha": 129.59}, "skew": {"ecmp_dcqcn": 182.32, "ecmp_sym": 182.41, "conweave": 128.95, "shared": 133.0, "separated": 136.9, "local_alpha": 125.96}, "both": {"ecmp_dcqcn": 179.63, "ecmp_sym": 183.64, "conweave": 137.3, "shared": 137.59, "separated": 142.19, "local_alpha": 132.83}}};
+
+    const simState = {
+      running: true,
+      speed: 1.25,
+      chunk: '512K',
+      treatment: 'shared',
+      scenario: 'both',
+      liveHotspot: true,
+      h4StallTimer: 0,
+      timeMs: 0,
+      targetCct: 21.84,
+      completed: false,
+      soundEnabled: true,
+      voiceEnabled: true,
+      ranks: Array(8).fill(0),
+      stepMin: 1,
+      alpha: 1,
+      q14KB: 52,
+      q15KB: 16,
+      red14: 0,
+      red15: 0,
+      excl14Us: 0,
+      excl15Us: 0,
+      voqCount: 0,
+      voqReleases: 0,
+      qNotify: 0,
+      sNotify: 0,
+      sIgnored: 0,
+      reroutes: 0,
+      cnps: 0,
+      packets: [],
+      popups: [],
+      particles: [],
+      floatIcons: [],
+      pktId: 14300
+    };
+
+    let canvas, ctx, dpr = 1, lastTs = 0, audioCtx = null, bubbleTimer = null;
+
+    /* Cartoon Mario-style Retro Web Audio SFX */
+    function playSfx(type) {
+      if (!simState.soundEnabled) return;
+      try {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        if (!audioCtx) audioCtx = new AudioCtor();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+
+        const playTone = (freq, startOffset, dur, wave = 'square', gainVal = 0.055) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(gainVal, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + dur);
+        };
+
+        if (type === 'win') {
+          // Retro stage-clear fanfare
+          const notes = [
+            [523.25, 0.00, 0.11], [659.25, 0.11, 0.11], [783.99, 0.22, 0.11],
+            [1046.50, 0.33, 0.22], [783.99, 0.56, 0.12], [1046.50, 0.69, 0.35]
+          ];
+          notes.forEach(([f, t, d]) => playTone(f, t, d, 'triangle', 0.10));
+        } else if (type === 'jump') {
+          // Classic cartoon upward jump boing
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } else if (type === 'fire') {
+          // Retro fireball chirp
+          playTone(330, 0, 0.06, 'square', 0.05);
+          playTone(587.33, 0.05, 0.08, 'square', 0.05);
+          playTone(880, 0.10, 0.09, 'triangle', 0.06);
+        } else if (type === 'stall') {
+          // Cartoon descending pipe/bump sound
+          playTone(440, 0, 0.08, 'square', 0.05);
+          playTone(330, 0.08, 0.09, 'square', 0.05);
+          playTone(220, 0.17, 0.14, 'triangle', 0.07);
+        } else {
+          // Classic retro coin ding (B5 -> E6)
+          playTone(987.77, 0, 0.08, 'square', 0.05);
+          playTone(1318.51, 0.075, 0.22, 'square', 0.055);
+        }
+      } catch (e) { /* Ignore audio errors if blocked */ }
+    }
+
+    /* Modest, Playful Cartoon Mario-Style Voice + Speech Bubble */
+    function speakMario(phrase) {
+      if (!simState.voiceEnabled || !phrase) return;
+
+      // Show animated speech bubble
+      const bubble = document.getElementById('mario-bubble');
+      const textEl = document.getElementById('mario-bubble-text');
+      if (bubble && textEl) {
+        textEl.textContent = `"${phrase}"`;
+        bubble.classList.remove('bubble-hidden');
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => {
+          bubble.classList.add('bubble-hidden');
+        }, 3200);
+      }
+
+      // Speak via Web Speech API with cheerful high-pitched cartoon cadence
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(phrase);
+          const voices = window.speechSynthesis.getVoices();
+          const preferred = voices.find(v => /en/i.test(v.lang) && /(google|samantha|alex|daniel|fred)/i.test(v.name))
+            || voices.find(v => /en/i.test(v.lang));
+          if (preferred) utter.voice = preferred;
+          utter.pitch = 1.55;
+          utter.rate = 1.12;
+          utter.volume = 0.9;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (e) { /* Gracefully ignore if speech synthesis is unavailable */ }
+    }
+
+    function toggleVoice() {
+      simState.voiceEnabled = !simState.voiceEnabled;
+      const gBtn = document.getElementById('global-voice-btn');
+      const gIcon = document.getElementById('global-voice-icon');
+      const gLbl = document.getElementById('global-voice-label');
+      const sBtn = document.getElementById('sim-voice-btn');
+
+      if (simState.voiceEnabled) {
+        if (gIcon) gIcon.textContent = '🗣️';
+        if (gLbl) gLbl.textContent = 'Voice: ON';
+        if (gBtn) gBtn.className = 'inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/90 hover:bg-violet/35 border border-amber/60 text-amber transition-all active:scale-95';
+        if (sBtn) {
+          sBtn.textContent = '🗣️ Voice';
+          sBtn.className = 'px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-amber/60 text-amber font-mono text-xs transition-all active:scale-95';
+        }
+        playSfx('coin');
+        speakMario("Okey-dokey! Let's-a go explore the network!");
+      } else {
+        if (gIcon) gIcon.textContent = '🔇';
+        if (gLbl) gLbl.textContent = 'Voice: OFF';
+        if (gBtn) gBtn.className = 'inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-void hover:bg-plum border border-violet/40 text-softlav transition-all active:scale-95';
+        if (sBtn) {
+          sBtn.textContent = '🔇 Voice';
+          sBtn.className = 'px-3 py-2 rounded-xl bg-void hover:bg-plum border border-violet/40 text-softlav font-mono text-xs transition-all active:scale-95';
+        }
+        try {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        } catch (e) {}
+        const bubble = document.getElementById('mario-bubble');
+        if (bubble) bubble.classList.add('bubble-hidden');
+      }
+    }
+
+    function toggleSfx() {
+      simState.soundEnabled = !simState.soundEnabled;
+      const btn = document.getElementById('sim-sfx-btn');
+      btn.textContent = simState.soundEnabled ? '🔊 SFX' : '🔇 Muted';
+      btn.className = simState.soundEnabled
+        ? 'px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-cyan/45 text-cyan font-mono text-xs transition-all active:scale-95'
+        : 'px-3 py-2 rounded-xl bg-void hover:bg-plum border border-violet/40 text-softlav font-mono text-xs transition-all active:scale-95';
+      if (simState.soundEnabled) playSfx('pop');
+    }
+
+    /* Spawn vibrant confetti particles & bouncy cartoon icons on the canvas */
+    function spawnBurst(xNorm, yNorm, icons = ['✨', '⚡'], count = 18) {
+      const palette = ['#FF2A85', '#00F5D4', '#FFB703', '#FF4DFF', '#9D4EDD', '#F8F4FF'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const spd = 65 + Math.random() * 145;
+        simState.particles.push({
+          x: xNorm,
+          y: yNorm,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - 35,
+          size: 3 + Math.random() * 4.5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          shape: Math.random() < 0.45 ? 'star' : 'circle',
+          life: 1.0,
+          decay: 0.7 + Math.random() * 0.55
+        });
+      }
+      icons.forEach((ic, idx) => {
+        simState.floatIcons.push({
+          icon: ic,
+          x: xNorm + (idx - (icons.length - 1) / 2) * 0.045,
+          y: yNorm - 0.02,
+          vy: -42 - Math.random() * 24,
+          scale: 0.7,
+          life: 1.0
+        });
+      });
+    }
+
+    /* Spawn floating cartoon emoji over any clicked DOM button */
+    function spawnDomEmoji(emoji, x, y) {
+      const el = document.createElement('div');
+      el.className = 'floating-emoji';
+      el.textContent = emoji;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    function triggerVictory() {
+      simState.completed = true;
+      playSfx('win');
+      spawnBurst(0.5, 0.48, ['🏆', '🎉', '🚀', '⚡', '✨'], 58);
+      spawnBurst(0.28, 0.35, ['🌟', '💖'], 22);
+      spawnBurst(0.72, 0.35, ['🌟', '💎'], 22);
+
+      const overlay = document.getElementById('sim-victory-overlay');
+      const titleEl = document.getElementById('victory-title');
+      const statsEl = document.getElementById('victory-stats');
+      const iconEl = document.getElementById('victory-icon');
+
+      const ecmpRef = MEASURED_CCT[simState.chunk][simState.scenario].ecmp_dcqcn;
+      const speedup = (((ecmpRef - simState.targetCct) / ecmpRef) * 100).toFixed(1);
+      const isFast = parseFloat(speedup) > 5;
+
+      iconEl.textContent = isFast ? '🏆' : (simState.treatment === 'ecmp_dcqcn' ? '🏁' : '🎯');
+      titleEl.textContent = isFast ? `Victory! ${speedup}% faster than the ECMP + DCQCN median` : `All-Reduce Finished in ${simState.targetCct} ms`;
+      statsEl.innerHTML = `Completed in <strong class="text-cyan font-mono">${simState.targetCct.toFixed(2)} ms</strong> · <strong class="text-neonpink font-mono">${simState.reroutes}</strong> reroutes · <strong class="text-amber font-mono">${simState.qNotify}</strong> queue NOTIFYs · <strong class="text-magenta font-mono">${simState.sNotify}</strong> Symphony NOTIFYs.`;
+      overlay.classList.remove('hidden');
+      addSimLog('VICTORY', `🏆 112/112 transfers finished in ${simState.targetCct.toFixed(2)} ms!`, 'text-cyan');
+      speakMario(isFast
+        ? "Woohoo! All done and nice and speedy! Thanks for watching!"
+        : "Okey-dokey! All 112 transfers finished. Great job!");
+    }
+
+    function dismissVictory() {
+      document.getElementById('sim-victory-overlay').classList.add('hidden');
+    }
+
+    function cycleNextTreatment() {
+      const sel = document.getElementById('sim-treatment');
+      sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+      resetSim();
+      if (!simState.running) toggleSimPlay();
+      playSfx('pop');
+    }
+
+    function getCalibratedCCT() {
+      return MEASURED_CCT[simState.chunk][simState.scenario][simState.treatment];
+    }
+
+    function setSimChunk(c) {
+      simState.chunk = c;
+      document.querySelectorAll('.chunk-btn').forEach(b => {
+        b.className = b.dataset.chunk === c
+          ? 'chunk-btn py-2 rounded-xl text-xs font-mono font-semibold bg-neonpink text-lavender neon-glow-pink transition-all'
+          : 'chunk-btn py-2 rounded-xl text-xs font-mono font-medium bg-void border border-violet/40 text-softlav hover:text-lavender transition-colors';
+      });
+      resetSim();
+    }
+
+    function updateSimSpeed(v) {
+      simState.speed = parseFloat(v);
+      document.getElementById('sim-speed-val').textContent = simState.speed.toFixed(2) + '×';
+    }
+
+    function toggleSimPlay() {
+      simState.running = !simState.running;
+      document.getElementById('sim-play-icon').textContent = simState.running ? '❚❚' : '▶';
+      document.getElementById('sim-play-label').textContent = simState.running ? 'Pause' : 'Play';
+    }
+
+    function toggleLiveHotspot() {
+      simState.liveHotspot = !simState.liveHotspot;
+      const btn = document.getElementById('btn-chaos-hotspot');
+      btn.textContent = simState.liveHotspot ? '🔥 Hotspot Burst: ON' : '🔥 Hotspot Burst: OFF';
+      btn.className = simState.liveHotspot
+        ? 'px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber/20 hover:bg-amber/35 border border-amber/60 text-amber transition-all active:scale-95'
+        : 'px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-void hover:bg-plum border border-violet/40 text-softlav transition-all active:scale-95';
+      spawnBurst(0.50, 0.22, simState.liveHotspot ? ['🔥', '💥'] : ['❄️', '✨'], 20);
+      playSfx(simState.liveHotspot ? 'fire' : 'coin');
+      speakMario(simState.liveHotspot
+        ? "Here we go! Turning on a little hotspot traffic."
+        : "Phew! Hotspot traffic cleared right up.");
+      addSimLog('CHAOS', `Hotspot H8/H9→H10/H11 on Spine 14 turned ${simState.liveHotspot ? 'ON' : 'OFF'}`, 'text-amber');
+    }
+
+    function injectH4Stall() {
+      simState.h4StallTimer = 2.0;
+      simState.ranks[1] = Math.max(0, simState.ranks[1] - 0.85);
+      spawnBurst(0.91, 0.34, ['🐢', '⏱️', '💤'], 18);
+      playSfx('stall');
+      speakMario("Whoa, slow down there! Rank 1 is taking a little breather.");
+      addSimLog('RANK_SKEW', 'Injected +250 µs stall on R1 (H4) → ring ripple triggered!', 'text-neonpink');
+    }
+
+    function applyEscapeBlockPreset() {
+      document.getElementById('sim-treatment').value = 'shared';
+      document.getElementById('sim-scenario').value = 'both';
+      setSimChunk('512K');
+      simState.running = true;
+      document.getElementById('sim-play-icon').textContent = '❚❚';
+      document.getElementById('sim-play-label').textContent = 'Pause';
+      spawnBurst(0.50, 0.78, ['🎯', '🚨', '⚡'], 24);
+      playSfx('jump');
+      speakMario("Let's-a see how Shared CE blocks the escape path!");
+      addSimLog('PRESET', 'Loaded Shared CE + Hotspot + Skew: watch Symphony marks exclude Spine 15!', 'text-cyan');
+    }
+
+    function addSimLog(tag, msg, colorClass) {
+      const logEl = document.getElementById('sim-log');
+      const div = document.createElement('div');
+      div.className = 'flex items-start gap-2 border-b border-violet/20 pb-1';
+      div.innerHTML = `<span class="text-softlav/60 shrink-0">${simState.timeMs.toFixed(2)}ms</span><span class="${colorClass} font-semibold shrink-0">[${tag}]</span><span class="text-lavender/90">${msg}</span>`;
+      logEl.prepend(div);
+      if (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
+    }
+
+    function resetSim() {
+      simState.treatment = document.getElementById('sim-treatment').value;
+      simState.scenario = document.getElementById('sim-scenario').value;
+      simState.liveHotspot = (simState.scenario === 'hotspot' || simState.scenario === 'both');
+      const hBtn = document.getElementById('btn-chaos-hotspot');
+      hBtn.textContent = simState.liveHotspot ? '🔥 Hotspot Burst: ON' : '🔥 Hotspot Burst: OFF';
+      simState.h4StallTimer = 0;
+      simState.targetCct = getCalibratedCCT();
+      simState.timeMs = 0;
+      simState.completed = false;
+      simState.ranks = Array(8).fill(0);
+      simState.stepMin = 1;
+      simState.alpha = 1;
+      simState.q14KB = simState.liveHotspot ? 52 : 14;
+      simState.q15KB = 16;
+      simState.red14 = 0;
+      simState.red15 = 0;
+      simState.excl14Us = 0;
+      simState.excl15Us = 0;
+      simState.voqCount = 0;
+      simState.voqReleases = 0;
+      simState.qNotify = 0;
+      simState.sNotify = 0;
+      simState.sIgnored = 0;
+      simState.reroutes = 0;
+      simState.cnps = 0;
+      simState.packets = [];
+      simState.popups = [];
+      simState.particles = [];
+      simState.floatIcons = [];
+      simState.pktId = 14300;
+      const vOverlay = document.getElementById('sim-victory-overlay');
+      if (vOverlay) vOverlay.classList.add('hidden');
+
+      const pill = document.getElementById('log-mode-pill');
+      const labels = {
+        shared: ['SHARED CE', 'bg-neonpink/25 text-neonpink'],
+        separated: ['SEPARATED', 'bg-cyan/20 text-cyan'],
+        local_alpha: ['LOCAL-α', 'bg-magenta/25 text-magenta'],
+        conweave: ['CONWEAVE', 'bg-cyan/20 text-cyan'],
+        ecmp_sym: ['ECMP + SYM', 'bg-violet/25 text-lavender'],
+        ecmp_dcqcn: ['ECMP + DCQCN', 'bg-violet/25 text-softlav']
+      };
+      const [lbl, cls] = labels[simState.treatment] || ['SIM', 'bg-violet/25 text-lavender'];
+      if (pill) {
+        pill.textContent = lbl;
+        pill.className = `text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${cls}`;
+      }
+      const logEl = document.getElementById('sim-log');
+      if (logEl) logEl.innerHTML = '';
+      addSimLog('INIT', `Started ${lbl} · ${simState.scenario} · ${simState.chunk} (target ${simState.targetCct} ms)`, 'text-cyan');
+      updateSimDOM();
+      drawFabric();
+    }
+
+    function updateParticles(dtSec) {
+      for (let i = simState.particles.length - 1; i >= 0; i--) {
+        const pt = simState.particles[i];
+        pt.x += (pt.vx * dtSec) / 700;
+        pt.y += (pt.vy * dtSec) / 460;
+        pt.vy += 240 * dtSec;
+        pt.life -= pt.decay * dtSec;
+        if (pt.life <= 0) simState.particles.splice(i, 1);
+      }
+      for (let i = simState.floatIcons.length - 1; i >= 0; i--) {
+        const fi = simState.floatIcons[i];
+        fi.y += (fi.vy * dtSec) / 460;
+        fi.scale = Math.min(1.25, fi.scale + dtSec * 1.4);
+        fi.life -= dtSec * 0.95;
+        if (fi.life <= 0) simState.floatIcons.splice(i, 1);
+      }
+    }
+
+    function stepSim(dtSec) {
+      updateParticles(dtSec);
+
+      if (simState.timeMs >= simState.targetCct) {
+        simState.timeMs = simState.targetCct;
+        if (!simState.completed) triggerVictory();
+        return;
+      }
+
+      const simDtMs = dtSec * 2.8 * simState.speed;
+      simState.timeMs = Math.min(simState.targetCct, simState.timeMs + simDtMs);
+      const frac = simState.timeMs / simState.targetCct;
+
+      const hasSkew = (simState.scenario === 'skew' || simState.scenario === 'both') || simState.h4StallTimer > 0;
+      if (simState.h4StallTimer > 0) simState.h4StallTimer = Math.max(0, simState.h4StallTimer - dtSec);
+
+      const usesConWeave = ['shared', 'separated', 'local_alpha', 'conweave'].includes(simState.treatment);
+      const usesSymphony = ['shared', 'separated', 'local_alpha', 'ecmp_sym'].includes(simState.treatment);
+
+      // Update 8 ranks
+      let minStep = 14;
+      for (let i = 0; i < 8; i++) {
+        const skewPenalty = (hasSkew && i === 1) ? 0.84 : (hasSkew && i === 2 ? 0.92 : 1.0);
+        const jitter = 0.04 * Math.sin(simState.timeMs * 0.95 + i * 1.3);
+        const val = Math.min(14, Math.max(0, frac * 14 * skewPenalty + (frac < 0.96 ? jitter : 0)));
+        simState.ranks[i] = val;
+        if (Math.floor(val) + 1 < minStep) minStep = Math.floor(val) + 1;
+      }
+      simState.stepMin = Math.min(14, minStep);
+
+      // Adaptive alpha
+      if (usesSymphony) {
+        const targetAlpha = hasSkew ? (simState.treatment === 'local_alpha' ? 9 : 22) : 6;
+        simState.alpha = Math.max(1, Math.round(1 + (targetAlpha - 1) * Math.min(1, frac * 1.5)));
+      } else {
+        simState.alpha = 1;
+      }
+
+      // Queue depths (KB)
+      simState.q14KB = simState.liveHotspot
+        ? Math.round(52 + 18 * Math.sin(simState.timeMs * 1.6))
+        : Math.round(16 + 8 * Math.sin(simState.timeMs * 1.2));
+      simState.q15KB = Math.round(22 + 12 * Math.cos(simState.timeMs * 1.4));
+
+      // Decay 80 µs path exclusion timers (visually scaled: 80 µs drains over ~1.8s)
+      const decayUs = dtSec * 44 * simState.speed;
+      simState.excl14Us = Math.max(0, simState.excl14Us - decayUs);
+      simState.excl15Us = Math.max(0, simState.excl15Us - decayUs);
+
+      // Spawn packets
+      if (Math.random() < 0.25 * simState.speed) {
+        simState.pktId++;
+        const isBg = simState.liveHotspot && Math.random() < 0.30;
+        let spine = isBg ? 14 : (Math.random() < 0.5 ? 14 : 15);
+
+        if (!isBg && usesConWeave) {
+          if (spine === 14 && simState.excl14Us > 0 && simState.excl15Us <= 0) {
+            spine = 15;
+            simState.reroutes++;
+            simState.voqCount = Math.min(6, simState.voqCount + 1);
+            if (Math.random() < 0.35) addSimLog('CW_PROV_PATH', `Rerouted off Spine 14 → Spine 15 (VOQ active)`, 'text-cyan');
+          } else if (spine === 15 && simState.excl15Us > 0 && simState.excl14Us <= 0) {
+            spine = 14;
+            simState.reroutes++;
+            simState.voqCount = Math.min(6, simState.voqCount + 1);
+            if (simState.treatment === 'shared' && simState.liveHotspot) {
+              addSimLog('CW_PROV_PATH', `Spine 15 excluded → pushed onto hotspot Spine 14!`, 'text-neonpink');
+            }
+          }
+        }
+
+        let kind = 'normal';
+        if (spine === 14 && simState.q14KB > 48 && Math.random() < 0.52) {
+          kind = 'queue';
+          simState.red14++;
+        } else if (!isBg && usesSymphony && (hasSkew || Math.random() < 0.28)) {
+          const symProb = simState.treatment === 'local_alpha' ? 0.20 : 0.48;
+          if (Math.random() < symProb) kind = 'symphony';
+        }
+
+        simState.packets.push({
+          id: simState.pktId,
+          type: 'data',
+          spine,
+          kind,
+          t: 0,
+          speed: (0.85 + Math.random() * 0.25) * simState.speed
+        });
+      }
+
+      // Advance packets
+      for (let i = simState.packets.length - 1; i >= 0; i--) {
+        const p = simState.packets[i];
+        p.t += dtSec * p.speed;
+        if (p.t >= 1) {
+          if (p.type === 'data') {
+            // Release VOQ on TAIL occasionally
+            if (simState.voqCount > 0 && Math.random() < 0.35) {
+              simState.voqCount--;
+              simState.voqReleases++;
+              if (Math.random() < 0.25) addSimLog('VOQ_TAIL', `TAIL arrived at ToR 13 → VOQ released in order`, 'text-magenta');
+            }
+
+            if (p.kind === 'queue' || p.kind === 'symphony') {
+              // Receiver always sends CNP to DCQCN
+              simState.cnps++;
+              simState.packets.push({ id: p.id, type: 'cnp', spine: p.spine, kind: p.kind, t: 0, speed: 1.25 * simState.speed });
+            }
+
+            if (p.kind === 'queue' && usesConWeave) {
+              simState.qNotify++;
+              simState.packets.push({ id: p.id, type: 'notify', spine: p.spine, kind: 'queue', t: 0, speed: 1.45 * simState.speed });
+              if (Math.random() < 0.25) addSimLog('CW_PROV_NOTIFY', `Pkt ${p.id} queue CE → NOTIFY Spine ${p.spine}`, 'text-amber');
+            } else if (p.kind === 'symphony') {
+              if (simState.treatment === 'shared') {
+                simState.sNotify++;
+                simState.packets.push({ id: p.id, type: 'notify', spine: p.spine, kind: 'symphony', t: 0, speed: 1.45 * simState.speed });
+                if (Math.random() < 0.45) addSimLog('CW_PROV_NOTIFY', `Pkt ${p.id} Symphony-only CE → FALSE NOTIFY Spine ${p.spine}`, 'text-neonpink');
+              } else if (simState.treatment === 'separated' || simState.treatment === 'local_alpha') {
+                simState.sIgnored++;
+                simState.popups.push({ text: 'NOTIFY IGNORED', x: 0.78, y: 0.42, life: 1.0, color: '#00F5D4' });
+                if (Math.random() < 0.3) addSimLog('DCQCN_CNP', `Pkt ${p.id} Symphony CE → CNP sent, NOTIFY suppressed`, 'text-violet');
+              }
+            }
+          } else if (p.type === 'notify') {
+            if (p.spine === 14) simState.excl14Us = 80;
+            else simState.excl15Us = 80;
+          }
+          simState.packets.splice(i, 1);
+        }
+      }
+
+      for (let i = simState.popups.length - 1; i >= 0; i--) {
+        simState.popups[i].life -= dtSec * 1.1;
+        simState.popups[i].y -= dtSec * 0.05;
+        if (simState.popups[i].life <= 0) simState.popups.splice(i, 1);
+      }
+
+      updateSimDOM();
+    }
+
+    function stepSimOnce() {
+      simState.running = false;
+      document.getElementById('sim-play-icon').textContent = '▶';
+      document.getElementById('sim-play-label').textContent = 'Play';
+      stepSim(0.18);
+      drawFabric();
+    }
+
+    function updateSimDOM() {
+      document.getElementById('m-time').textContent = simState.timeMs.toFixed(2) + ' ms';
+      const done = Math.min(112, Math.floor((simState.timeMs / simState.targetCct) * 112));
+      document.getElementById('m-transfers').textContent = `${done} / 112`;
+      document.getElementById('m-q-notify').textContent = simState.qNotify;
+      const sEl = document.getElementById('m-s-notify');
+      if (simState.treatment === 'separated' || simState.treatment === 'local_alpha') {
+        sEl.innerHTML = `0 <span class="text-[10px] text-cyan">(${simState.sIgnored} ign)</span>`;
+      } else {
+        sEl.textContent = simState.sNotify;
+      }
+      document.getElementById('m-reroutes').textContent = `${simState.reroutes} / ${simState.voqReleases}`;
+      document.getElementById('m-cnps').textContent = simState.cnps;
+      document.getElementById('m-cct').textContent = simState.targetCct.toFixed(2) + ' ms';
+      document.getElementById('m-stepmin').textContent = simState.stepMin;
+      document.getElementById('m-alpha').textContent = simState.alpha;
+
+      const container = document.getElementById('rank-bars');
+      const hosts = ['H0', 'H4', 'H1', 'H5', 'H2', 'H6', 'H3', 'H7'];
+      if (container.children.length === 0) {
+        for (let i = 0; i < 8; i++) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 text-[11px] font-mono';
+          row.innerHTML = `
+            <span class="w-16 shrink-0 ${i === 1 ? 'text-neonpink font-semibold' : 'text-softlav'}">R${i} (${hosts[i]})</span>
+            <div class="flex-1 h-2.5 bg-void rounded-full overflow-hidden border border-violet/35">
+              <div id="rank-bar-${i}" class="h-full rounded-full transition-all duration-150" style="width:0%; background:linear-gradient(90deg,#9D4EDD,#FF2A85,#00F5D4);"></div>
+            </div>
+            <span id="rank-val-${i}" class="w-10 text-right text-lavender/90">0/14</span>
+          `;
+          container.appendChild(row);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const bar = document.getElementById(`rank-bar-${i}`);
+        const valEl = document.getElementById(`rank-val-${i}`);
+        if (bar) bar.style.width = `${Math.min(100, (simState.ranks[i] / 14) * 100).toFixed(1)}%`;
+        if (valEl) valEl.textContent = `${Math.min(14, Math.floor(simState.ranks[i]))}/14`;
+      }
+    }
+
+    function resizeCanvas() {
+      if (!canvas || !ctx) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFabric();
+    }
+
+    function drawRoundedRect(x, y, w, h, r, fill, stroke, lw = 1.5) {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+
+    function drawFabric() {
+      if (!ctx || !canvas) return;
+      const W = canvas.width / dpr;
+      const H = canvas.height / dpr;
+      if (W <= 0 || H <= 0) return;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Vibrant cosmic backdrop gradient + neon grid
+      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, W * 0.65);
+      bgGrad.addColorStop(0, '#1B0D38');
+      bgGrad.addColorStop(0.55, '#0E0720');
+      bgGrad.addColorStop(1, '#080412');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(157, 78, 221, 0.09)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < W; gx += 36) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = 0; gy < H; gy += 36) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      const tor12 = { x: W * 0.23, y: H * 0.50 };
+      const tor13 = { x: W * 0.77, y: H * 0.50 };
+      const sp14  = { x: W * 0.50, y: H * 0.22 };
+      const sp15  = { x: W * 0.50, y: H * 0.78 };
+
+      const drawLink = (a, b, color, width = 3, dashed = false) => {
+        ctx.save();
+        ctx.beginPath();
+        if (dashed) ctx.setLineDash([6, 5]);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // Links
+      drawLink(tor12, sp14, simState.excl14Us > 0 ? '#FF2A85' : (simState.liveHotspot ? '#FFB703' : '#9D4EDD'), 3.5, simState.excl14Us > 0);
+      drawLink(sp14, tor13, simState.excl14Us > 0 ? '#FF2A85' : (simState.liveHotspot ? '#FFB703' : '#9D4EDD'), 3.5, simState.excl14Us > 0);
+      drawLink(tor12, sp15, simState.excl15Us > 0 ? '#FF2A85' : '#00F5D4', 3.5, simState.excl15Us > 0);
+      drawLink(sp15, tor13, simState.excl15Us > 0 ? '#FF2A85' : '#00F5D4', 3.5, simState.excl15Us > 0);
+
+      // Left Host Rack (ToR 12)
+      drawRoundedRect(W * 0.02, H * 0.14, W * 0.125, H * 0.72, 12, 'rgba(34, 16, 68, 0.85)', 'rgba(0, 245, 212, 0.45)', 1.5);
+      ctx.fillStyle = '#00F5D4';
+      ctx.font = '700 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('💻 RACK ToR 12', W * 0.082, H * 0.21);
+      ['H0 (R0)', 'H1 (R2)', 'H2 (R4)', 'H3 (R6)', simState.liveHotspot ? '🔥 H8,9 BG' : 'H8,9 BG'].forEach((t, idx) => {
+        ctx.fillStyle = idx === 4 ? (simState.liveHotspot ? '#FFB703' : '#6E675F') : '#F8F4FF';
+        ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(t, W * 0.082, H * (0.32 + idx * 0.11));
+      });
+
+      // Right Host Rack (ToR 13)
+      drawRoundedRect(W * 0.855, H * 0.14, W * 0.125, H * 0.72, 12, 'rgba(48, 14, 66, 0.85)', 'rgba(255, 42, 133, 0.5)', 1.5);
+      ctx.fillStyle = '#FF4DFF';
+      ctx.font = '700 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('💻 RACK ToR 13', W * 0.918, H * 0.21);
+      const h4Slow = (simState.scenario === 'skew' || simState.scenario === 'both' || simState.h4StallTimer > 0);
+      [h4Slow ? '🐢 H4 (R1)' : 'H4 (R1)', 'H5 (R3)', 'H6 (R5)', 'H7 (R7)', simState.liveHotspot ? '🔥 H10,11' : 'H10,11 BG'].forEach((t, idx) => {
+        ctx.fillStyle = idx === 0 && h4Slow ? '#FF2A85' : (idx === 4 ? (simState.liveHotspot ? '#FFB703' : '#6E675F') : '#F8F4FF');
+        ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(t, W * 0.918, H * (0.32 + idx * 0.11));
+      });
+
+      drawLink({ x: W * 0.145, y: H * 0.50 }, { x: tor12.x - 53, y: tor12.y }, 'rgba(0,245,212,0.5)', 2.5);
+      drawLink({ x: tor13.x + 53, y: tor13.y }, { x: W * 0.855, y: H * 0.50 }, 'rgba(255,77,255,0.5)', 2.5);
+
+      // Draw Packets (Data, NOTIFY, CNP)
+      simState.packets.forEach(p => {
+        ctx.save();
+        let x, y;
+        if (p.type === 'data') {
+          const mid = p.spine === 14 ? sp14 : sp15;
+          if (p.t < 0.5) {
+            const u = p.t * 2;
+            x = tor12.x + (mid.x - tor12.x) * u;
+            y = tor12.y + (mid.y - tor12.y) * u;
+          } else {
+            const u = (p.t - 0.5) * 2;
+            x = mid.x + (tor13.x - mid.x) * u;
+            y = mid.y + (tor13.y - mid.y) * u;
+          }
+          const col = p.kind === 'symphony' ? '#FF2A85' : (p.kind === 'queue' ? '#FFB703' : '#00F5D4');
+          ctx.beginPath();
+          ctx.arc(x, y, p.kind === 'normal' ? 4.8 : 6.2, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          if (p.kind === 'symphony') {
+            ctx.strokeStyle = '#F8F4FF';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        } else if (p.type === 'notify') {
+          const u = p.t;
+          const ctrlY = p.spine === 14 ? H * 0.05 : H * 0.95;
+          x = (1 - u) * (1 - u) * tor13.x + 2 * (1 - u) * u * (W * 0.5) + u * u * tor12.x;
+          y = (1 - u) * (1 - u) * tor13.y + 2 * (1 - u) * u * ctrlY + u * u * tor12.y;
+          const col = p.kind === 'symphony' ? '#FF2A85' : '#00F5D4';
+          ctx.beginPath();
+          ctx.arc(x, y, 5.8, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          ctx.strokeStyle = '#F8F4FF';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        } else if (p.type === 'cnp') {
+          const u = p.t;
+          x = tor13.x + (tor12.x - tor13.x) * u;
+          y = H * 0.50 + Math.sin(u * Math.PI) * 16;
+          ctx.beginPath();
+          ctx.arc(x, y, 4.4, 0, Math.PI * 2);
+          ctx.fillStyle = '#FF4DFF';
+          ctx.shadowColor = '#FF4DFF';
+          ctx.shadowBlur = 12;
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // Draw Switches (ToR 12, ToR 13, Spine 14, Spine 15)
+      const drawSwitch = (pos, title, sub, stroke, badgeText, badgeColor) => {
+        const sw = 106, sh = 52;
+        ctx.save();
+        ctx.shadowColor = stroke;
+        ctx.shadowBlur = 16;
+        const grad = ctx.createLinearGradient(pos.x - sw / 2, pos.y - sh / 2, pos.x + sw / 2, pos.y + sh / 2);
+        grad.addColorStop(0, '#28134D');
+        grad.addColorStop(1, '#140928');
+        drawRoundedRect(pos.x - sw / 2, pos.y - sh / 2, sw, sh, 10, grad, stroke, 2.2);
+        ctx.restore();
+        ctx.fillStyle = '#F8F4FF';
+        ctx.font = '700 11px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, pos.x, pos.y - 4);
+        ctx.fillStyle = stroke;
+        ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(sub, pos.x, pos.y + 13);
+
+        if (badgeText) {
+          ctx.save();
+          ctx.shadowColor = badgeColor;
+          ctx.shadowBlur = 10;
+          drawRoundedRect(pos.x - 46, pos.y - sh / 2 - 22, 92, 18, 9, badgeColor, null);
+          ctx.restore();
+          ctx.fillStyle = '#F8F4FF';
+          ctx.font = '700 9px "JetBrains Mono", monospace';
+          ctx.fillText(badgeText, pos.x, pos.y - sh / 2 - 10);
+        }
+      };
+
+      drawSwitch(
+        tor12,
+        '🔀 ToR 12',
+        `Sym α=${simState.alpha}`,
+        '#9D4EDD',
+        null,
+        null
+      );
+
+      drawSwitch(
+        tor13,
+        '📦 ToR 13',
+        `VOQ: ${simState.voqCount} pkts`,
+        '#FF4DFF',
+        simState.voqCount > 0 ? '🛡️ VOQ BUFFER' : null,
+        '#9D4EDD'
+      );
+
+      drawSwitch(
+        sp14,
+        simState.liveHotspot ? '🔥 Spine 14' : '⚡ Spine 14',
+        `Q: ${simState.q14KB} KB`,
+        simState.liveHotspot ? '#FFB703' : '#9D4EDD',
+        simState.excl14Us > 0 ? `🚫 EXCL ${Math.ceil(simState.excl14Us)}µs` : (simState.liveHotspot ? '🔥 HOTSPOT' : null),
+        simState.excl14Us > 0 ? '#FF2A85' : '#D97706'
+      );
+
+      drawSwitch(
+        sp15,
+        simState.excl15Us > 0 ? '🚫 Spine 15' : '🛡️ Spine 15',
+        `Q: ${simState.q15KB} KB`,
+        simState.excl15Us > 0 ? '#FF2A85' : '#00F5D4',
+        simState.excl15Us > 0 ? `🚫 EXCL ${Math.ceil(simState.excl15Us)}µs` : '✨ ESCAPE',
+        simState.excl15Us > 0 ? '#FF2A85' : '#0EA5A4'
+      );
+
+      // Floating popups
+      simState.popups.forEach(pop => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pop.life));
+        ctx.fillStyle = pop.color;
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(pop.text, pop.x * W, pop.y * H);
+        ctx.restore();
+      });
+
+      // Celebratory & Interactive Confetti Particles
+      simState.particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+        ctx.fillStyle = pt.color;
+        ctx.shadowColor = pt.color;
+        ctx.shadowBlur = 10;
+        const px = pt.x * W;
+        const py = pt.y * H;
+        if (pt.shape === 'star') {
+          ctx.translate(px, py);
+          ctx.rotate(pt.life * 6);
+          ctx.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size);
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, pt.size * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // Bouncy Cartoon Icons on Interaction / Victory
+      simState.floatIcons.forEach(fi => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, fi.life));
+        ctx.font = `${Math.round(22 * fi.scale)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fi.icon, fi.x * W, fi.y * H);
+        ctx.restore();
+      });
+    }
+
+    function animLoop(ts) {
+      if (!lastTs) lastTs = ts;
+      const dtSec = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (currentPage === 'simulator') {
+        if (simState.running) stepSim(dtSec);
+        else updateParticles(dtSec);
+        drawFabric();
+      }
+      requestAnimationFrame(animLoop);
+    }
+
+    /* =========================================================================
+       3. SYMPHONY FORMULA & EGRESS-AWARE LAB
+       ========================================================================= */
+    let currentLabProb = 0.30;
+
+    function updateFormulaLab() {
+      const alpha = parseInt(document.getElementById('lab-alpha').value, 10);
+      const psn = parseInt(document.getElementById('lab-psn').value, 10);
+      const psnRec = parseInt(document.getElementById('lab-psnrec').value, 10);
+      const egressGate = document.getElementById('lab-egress-gate').checked;
+      const earlierQueued = document.getElementById('lab-earlier-queued').checked;
+      const localAlpha = document.getElementById('lab-local-alpha').checked;
+
+      document.getElementById('lab-alpha-val').textContent = alpha;
+      document.getElementById('lab-psn-val').textContent = psn;
+      document.getElementById('lab-psnrec-val').textContent = psnRec;
+
+      const effAlpha = (localAlpha && !earlierQueued) ? Math.max(1, Math.round(alpha * 0.35)) : alpha;
+      let p = Math.min(1, 0.01 * effAlpha * (psn / psnRec));
+      if (egressGate && !earlierQueued) p = 0;
+      currentLabProb = p;
+
+      document.getElementById('lab-eq').innerHTML =
+        `p = min(1, 0.01 × ${effAlpha} × ${psn} / ${psnRec}) = <strong class="${p === 0 ? 'text-cyan' : 'text-neonpink'} text-xl">${p.toFixed(2)}</strong>`;
+      document.getElementById('lab-gauge').style.width = (p * 100).toFixed(1) + '%';
+
+      const note = document.getElementById('lab-note');
+      if (egressGate && !earlierQueued) {
+        note.innerHTML = '<strong class="text-cyan">Egress-Aware Gate active:</strong> No earlier-step packet is queued on this egress port, so marking probability drops to <strong>0%</strong>—eliminating wasted throttling!';
+      } else if (egressGate && earlierQueued) {
+        note.innerHTML = '<strong class="text-neonpink">Contention confirmed:</strong> An earlier-step packet is queued on this same egress port, so Symphony marks with <strong>' + (p * 100).toFixed(1) + '%</strong> probability.';
+      } else {
+        note.innerHTML = 'Original switch-wide Symphony marks with <strong>' + (p * 100).toFixed(1) + '%</strong> probability regardless of whether a lagging packet is actually contending on this port.';
+      }
+    }
+
+    function rollTenPackets(fromUser = false) {
+      const container = document.getElementById('lab-rolls');
+      container.innerHTML = '';
+      let marked = 0;
+      for (let i = 1; i <= 10; i++) {
+        const isMarked = Math.random() < currentLabProb;
+        if (isMarked) marked++;
+        const cell = document.createElement('div');
+        cell.className = isMarked
+          ? 'py-2 rounded-lg text-center bg-neonpink/25 border border-neonpink text-neonpink font-bold'
+          : 'py-2 rounded-lg text-center bg-plum/80 border border-violet/35 text-cyan';
+        cell.textContent = isMarked ? `P${i}: CE` : `P${i}: OK`;
+        container.appendChild(cell);
+      }
+      document.getElementById('lab-roll-summary').innerHTML =
+        `Result: <strong class="text-neonpink">${marked} / 10</strong> packets marked with CE=1 (expected ${(currentLabProb * 10).toFixed(1)}).`;
+      const rollBtn = document.querySelector('button[onclick="rollTenPackets(true)"]');
+      if (fromUser && rollBtn && document.getElementById('formula-lab') && !document.getElementById('formula-lab').classList.contains('hidden')) {
+        const r = rollBtn.getBoundingClientRect();
+        spawnDomEmoji(marked === 0 ? '🛡️✨' : (marked >= 5 ? '⚡🔥' : '🎲✨'), r.left + r.width / 2, r.top);
+        playSfx('coin');
+        speakMario(marked === 0
+          ? "Okey-dokey! Zero marks needed on this port."
+          : `Nice roll! ${marked} out of 10 packets got marked.`);
+      }
+    }
+
+    /* =========================================================================
+       4. PACKET-LEVEL TRACE SCRUBBER (STEP C & STEP L2)
+       ========================================================================= */
+    const TRACES = {
+      C: [
+        {
+          time: '27.861 ms',
+          tag: 'ECN_PROV_MARK',
+          title: "Flow 68 Gets a Symphony-Only Mark at ToR 12",
+          desc: "Flow 68 is ahead of step_min, so Symphony sets CE=1 at ToR 12 even though Spine 15 has 0 RED marks. Flow 68 traverses Spine 15 toward ToR 13.",
+          sepNote: "Symphony still sets CE=1 so H4 will send a CNP to slow Flow 68, but the mark is tagged as Symphony-only.",
+          pkt: { x: 172, y: 155, fill: '#FF2A85' },
+          links: { l15: '#FF2A85' },
+          notifyArc: false,
+          excl: false
+        },
+        {
+          time: '27.865 ms',
+          tag: 'CW_PROV_NOTIFY',
+          title: "ToR 13 Fires False NOTIFY 196425",
+          desc: "In Shared CE mode, Dest ToR 13 sees CE=1 on Flow 68's packet and cannot tell it was a Symphony progress mark. It sends ConWeave NOTIFY 196425 back to ToR 12.",
+          sepNote: "Dest ToR 13 checks the provenance gate, sees a Symphony-only mark, and suppresses NOTIFY 196425 completely.",
+          pkt: { x: 438, y: 122, fill: '#FF2A85' },
+          links: { l15: '#FF2A85', r15: '#FF2A85' },
+          notifyArc: true,
+          excl: false
+        },
+        {
+          time: '27.868 ms',
+          tag: 'CW_PROV_EXCLUDE',
+          title: "ToR 12 Excludes Healthy Spine 15 for 80 µs",
+          desc: "NOTIFY 196425 arrives at ToR 12. ConWeave marks Spine 15 (43 KB queue, 0 RED marks) as congested and blocks it for 80 µs.",
+          sepNote: "Spine 15 stays open and available as the escape path for flows stuck on the hotspot spine.",
+          pkt: { x: 84, y: 122, fill: '#FF2A85' },
+          links: { l15: '#FF2A85' },
+          notifyArc: true,
+          excl: true
+        },
+        {
+          time: '27.884 ms',
+          tag: 'CW_PROV_PATH',
+          title: "Flow 12 Times Out & Moves onto Hotspot Spine 14",
+          desc: "Flow 12's probe reply expires. ConWeave skips excluded Spine 15 and reroutes Flow 12 onto Spine 14 (55 KB queue, 4 RED marks, active hotspot!).",
+          sepNote: "Flow 12 can stay on or select the cleaner Spine 15 instead of being pushed onto the hotspot.",
+          pkt: { x: 172, y: 88, fill: '#FFB703' },
+          links: { l14: '#FFB703' },
+          notifyArc: false,
+          excl: true
+        },
+        {
+          time: '27.909 ms',
+          tag: 'CW_PROV_TX',
+          title: "First Flow 12 Packet Sent on Spine 14",
+          desc: "Flow 12's new-path packet crosses congested Spine 14 while its TAIL packet drains along the old path.",
+          sepNote: "No unnecessary reroute occurred from Flow 68's Symphony mark.",
+          pkt: { x: 260, y: 55, fill: '#FFB703' },
+          links: { l14: '#FFB703', r14: '#FFB703' },
+          notifyArc: false,
+          excl: true
+        },
+        {
+          time: '27.925 ms',
+          tag: 'PROFILE_F_VOQ',
+          title: "VOQ Releases in Order After 12.4 µs Wait",
+          desc: "Flow 12's packet waited 12.4 µs in ToR 13's VOQ and was released in order when TAIL arrived (no gap). This was 1 of 83 path changes—Shared CE was still 0.14 ms faster overall in this run.",
+          sepNote: "Zero Symphony-only reroutes, though aggregate CCT stayed within 0.14 ms in this seed.",
+          pkt: { x: 438, y: 122, fill: '#00F5D4' },
+          links: { r14: '#00F5D4' },
+          notifyArc: false,
+          excl: false
+        }
+      ],
+      L2: [
+        {
+          time: '11.1289 ms',
+          tag: 'ECN_PROV_MARK',
+          title: "Packet 14355 Marked Symphony-Only at ToR 12",
+          desc: "Flow 1 (H0 → H4, step 1) is ahead of step_min. Symphony sets CE=1 at ToR 12 and forwards Packet 14355 via Spine 15 (path 520).",
+          sepNote: "Packet 14355 still carries CE=1 for DCQCN, tagged as Symphony-only.",
+          pkt: { x: 172, y: 155, fill: '#FF2A85' },
+          links: { l15: '#FF2A85' },
+          notifyArc: false,
+          excl: false
+        },
+        {
+          time: '11.1326 ms',
+          tag: 'CW_PROV_NOTIFY',
+          title: "ToR 13 Fires NOTIFY 14615 (838 ns Transit)",
+          desc: "Packet 14355 reaches ToR 13 with CE=1, triggering NOTIFY 14615 back to ToR 12. The packet exits ToR 13 838 ns later with zero VOQ wait.",
+          sepNote: "ToR 13 ignores the Symphony-only CE bit for ConWeave and emits no NOTIFY.",
+          pkt: { x: 438, y: 122, fill: '#FF2A85' },
+          links: { l15: '#FF2A85', r15: '#FF2A85' },
+          notifyArc: true,
+          excl: false
+        },
+        {
+          time: 'Same ACK',
+          tag: 'DCQCN_CNP',
+          title: "H4 Sends CNP → DCQCN Slows Flow 1",
+          desc: "Receiver H4 observes CE=1 and returns a CNP to H0, slowing Flow 1 down so lagging ranks can catch up—this happens identically in both modes.",
+          sepNote: "Identical DCQCN rate cut: separating feedback preserves Symphony's throttling.",
+          pkt: { x: 260, y: 122, fill: '#9D4EDD' },
+          links: { l15: '#9D4EDD', r15: '#9D4EDD' },
+          notifyArc: true,
+          excl: false
+        },
+        {
+          time: '+2.1 µs',
+          tag: 'CW_PROV_EXCLUDE',
+          title: "Path 520 (Spine 15) Excluded & Refreshed",
+          desc: "NOTIFY 14615 blocks Spine 15 for 80 µs at ToR 12, and a follow-up Symphony NOTIFY 14750 refreshes the exclusion window.",
+          sepNote: "Spine 15 is never excluded by Symphony marks.",
+          pkt: { x: 84, y: 122, fill: '#FF2A85' },
+          links: { l15: '#FF2A85' },
+          notifyArc: true,
+          excl: true
+        },
+        {
+          time: '11.175 ms',
+          tag: 'CW_PROV_CANDIDATES',
+          title: "Flows 0, 28, 56 Stuck on Hotspot Spine 14",
+          desc: "Three flows on congested Spine 14 time out and try to escape—but because Spine 15 is also excluded, both spines are blocked and nobody moves.",
+          sepNote: "Flows 0, 28, and 56 see Spine 15 available and can immediately escape the hotspot.",
+          pkt: { x: 260, y: 55, fill: '#FFB703' },
+          links: { l14: '#FFB703', r14: '#FFB703' },
+          notifyArc: false,
+          excl: true
+        },
+        {
+          time: '11.185 ms',
+          tag: 'SUMMARY',
+          title: "Blocked Reroutes, Zero Flows Moved",
+          desc: "A Symphony 'you are ahead' mark blocked the only escape path from the hotspot for 3 flows, illustrating how Shared CE interferes with ConWeave.",
+          sepNote: "Separated feedback keeps escape paths open while preserving DCQCN throttling.",
+          pkt: { x: 260, y: 188, fill: '#00F5D4' },
+          links: { l15: '#00F5D4', r15: '#00F5D4' },
+          notifyArc: false,
+          excl: false
+        }
+      ]
+    };
+
+    let ACTIVE_TRACE = TRACES.C;
+    let currentTraceStep = 0;
+    let traceAutoplayTimer = null;
+
+    function selectTrace(key) {
+      if (traceAutoplayTimer) toggleTraceAutoplay();
+      ACTIVE_TRACE = TRACES[key] || TRACES.C;
+      const bC = document.getElementById('trace-sel-c');
+      const bL2 = document.getElementById('trace-sel-l2');
+      if (key === 'C') {
+        bC.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-neonpink text-lavender neon-glow-pink transition-all';
+        bL2.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-softlav hover:text-lavender transition-all';
+      } else {
+        bL2.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-neonpink text-lavender neon-glow-pink transition-all';
+        bC.className = 'px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-softlav hover:text-lavender transition-all';
+      }
+      document.getElementById('trace-start-lbl').textContent = ACTIVE_TRACE[0].time;
+      document.getElementById('trace-end-lbl').textContent = ACTIVE_TRACE[ACTIVE_TRACE.length - 1].time;
+      document.getElementById('trace-slider').max = ACTIVE_TRACE.length - 1;
+      setTraceStep(0);
+    }
+
+    function setTraceStep(idx) {
+      currentTraceStep = Math.max(0, Math.min(ACTIVE_TRACE.length - 1, idx));
+      const ev = ACTIVE_TRACE[currentTraceStep];
+      document.getElementById('trace-slider').value = currentTraceStep;
+      document.getElementById('trace-step-indicator').textContent = `Event ${currentTraceStep + 1} of ${ACTIVE_TRACE.length} · ${ev.time}`;
+      document.getElementById('trace-tag').textContent = ev.tag;
+      document.getElementById('trace-title').textContent = ev.title;
+      document.getElementById('trace-desc').textContent = ev.desc;
+      document.getElementById('trace-sep-note').textContent = ev.sepNote;
+
+      // Update clickable pills
+      document.getElementById('trace-pills').innerHTML = ACTIVE_TRACE.map((item, i) => `
+        <button onclick="setTraceStep(${i})"
+          class="px-2 py-1.5 rounded-lg text-[10px] font-mono truncate transition-all ${i === currentTraceStep ? 'bg-neonpink text-lavender font-bold neon-glow-pink' : 'bg-void/80 border border-violet/35 text-softlav hover:text-lavender'}">
+          ${i + 1}. ${item.time}
+        </button>
+      `).join('');
+
+      // Update SVG links & nodes
+      document.getElementById('t-link-14-l').setAttribute('stroke', ev.links.l14 || '#3D236B');
+      document.getElementById('t-link-14-r').setAttribute('stroke', ev.links.r14 || '#3D236B');
+      document.getElementById('t-link-15-l').setAttribute('stroke', ev.links.l15 || '#3D236B');
+      document.getElementById('t-link-15-r').setAttribute('stroke', ev.links.r15 || '#3D236B');
+      document.getElementById('t-notify-arc').setAttribute('opacity', ev.notifyArc ? '0.95' : '0.15');
+      document.getElementById('t-badge-excl').setAttribute('opacity', ev.excl ? '1' : '0');
+
+      const pkt = document.getElementById('t-pkt');
+      pkt.setAttribute('cx', ev.pkt.x);
+      pkt.setAttribute('cy', ev.pkt.y);
+      pkt.setAttribute('fill', ev.pkt.fill);
+    }
+
+    function toggleTraceAutoplay() {
+      const btn = document.getElementById('trace-autoplay-btn');
+      if (traceAutoplayTimer) {
+        clearInterval(traceAutoplayTimer);
+        traceAutoplayTimer = null;
+        btn.textContent = '▶ Autoplay';
+      } else {
+        btn.textContent = '❚❚ Pause';
+        traceAutoplayTimer = setInterval(() => {
+          setTraceStep((currentTraceStep + 1) % ACTIVE_TRACE.length);
+        }, 2200);
+      }
+    }
+
+    /* =========================================================================
+       5. EMPIRICAL RESULTS EXPLORER
+       ========================================================================= */
+    function switchResultsTab(tab) {
+      ['baseline', 'chunks', 'prov', 'fig4', 'repro'].forEach(t => {
+        document.getElementById(`tab-panel-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-btn-${t}`).className = t === tab
+          ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-neonpink text-lavender neon-glow-pink transition-all'
+          : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-plum border border-violet/40 text-softlav hover:text-lavender transition-colors';
+      });
+    }
+
+    const BASELINE_DATA = {
+      clean:    [ ['ECMP + DCQCN', 22.13, '#9D4EDD'], ['ECMP + Symphony', 22.20, '#FF4DFF'], ['ConWeave', 17.22, '#00F5D4'], ['Shared CE', 17.15, '#FF2A85'], ['Separated Feedback', 17.66, '#FFB703'] ],
+      hotspot:  [ ['ECMP + DCQCN', 27.88, '#9D4EDD'], ['ECMP + Symphony', 28.96, '#FF4DFF'], ['ConWeave', 20.12, '#00F5D4'], ['Shared CE', 20.41, '#FF2A85'], ['Separated Feedback', 20.94, '#FFB703'] ],
+      skew:     [ ['ECMP + DCQCN', 22.46, '#9D4EDD'], ['ECMP + Symphony', 21.80, '#FF4DFF'], ['ConWeave', 17.11, '#00F5D4'], ['Shared CE', 17.54, '#FF2A85'], ['Separated Feedback', 17.92, '#FFB703'] ],
+      both:     [ ['ECMP + DCQCN', 27.90, '#9D4EDD'], ['ECMP + Symphony', 29.12, '#FF4DFF'], ['ConWeave', 19.89, '#00F5D4'], ['Shared CE', 20.89, '#FF2A85'], ['Separated Feedback', 20.73, '#FFB703'] ]
+    };
+
+    function renderBaselineChart(sc) {
+      document.querySelectorAll('.sc-btn').forEach(b => {
+        b.className = b.dataset.sc === sc
+          ? 'sc-btn px-3 py-1 rounded-full text-xs font-semibold bg-cyan text-void'
+          : 'sc-btn px-3 py-1 rounded-full text-xs font-medium bg-void border border-violet/40 text-softlav hover:text-lavender';
+      });
+      const area = document.getElementById('baseline-chart-area');
+      area.innerHTML = BASELINE_DATA[sc].map(([label, val, col]) => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-lavender">${label}</span>
+            <span class="font-mono font-semibold" style="color:${col}">${val.toFixed(2)} ms</span>
+          </div>
+          <div class="w-full h-4 bg-void rounded-full overflow-hidden border border-violet/35">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${(val / 35) * 100}%; background:${col}; box-shadow:0 0 10px ${col}66;"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderChunksTab() {
+      const localItems = [
+        ['2 MiB · Local-α vs Original Symphony (Shared)', 37, '#00F5D4'],
+        ['2 MiB · Local-α vs Original Symphony (Separated)', 36, '#00F5D4'],
+        ['4 MiB · Local-α vs Original Symphony (Shared)', 36, '#00F5D4'],
+        ['4 MiB · Local-α vs Original Symphony (Separated)', 37, '#00F5D4'],
+        ['2 MiB · Local-α vs ConWeave (Shared)', 34, '#FF4DFF'],
+        ['2 MiB · Local-α vs ConWeave (Separated)', 29, '#FF4DFF'],
+        ['4 MiB · Local-α vs ConWeave (Shared)', 32, '#FF4DFF'],
+        ['4 MiB · Local-α vs ConWeave (Separated)', 34, '#FF4DFF'],
+        ['2 MiB · Local-α vs Switch-Wide α, gate on (Shared)', 20, '#9D4EDD'],
+        ['4 MiB · Local-α vs Switch-Wide α, gate on (Shared)', 12, '#9D4EDD']
+      ];
+      document.getElementById('local-alpha-bars').innerHTML = localItems.map(([lbl, w, col]) => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-softlav">${lbl}</span>
+            <span class="font-mono font-semibold text-lavender">${w} / 40</span>
+          </div>
+          <div class="w-full h-3 bg-void rounded-full overflow-hidden border border-violet/35">
+            <div class="h-full rounded-full" style="width:${(w / 40) * 100}%; background:${col}"></div>
+          </div>
+        </div>
+      `).join('');
+
+      const sepItems = [
+        ['512 KiB · Original Symphony', 17, '#FF2A85'],
+        ['1 MiB · Original Symphony', 21, '#FF2A85'],
+        ['2 MiB · Original Symphony', 21, '#FF2A85'],
+        ['4 MiB · Original Symphony', 15, '#FF2A85'],
+        ['512 KiB · Local-α Symphony', 19, '#9D4EDD'],
+        ['1 MiB · Local-α Symphony', 19, '#9D4EDD'],
+        ['2 MiB · Local-α Symphony', 18, '#9D4EDD'],
+        ['4 MiB · Local-α Symphony', 25, '#9D4EDD']
+      ];
+      document.getElementById('sep-vs-shared-bars').innerHTML = sepItems.map(([lbl, w, col]) => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-softlav">${lbl}</span>
+            <span class="font-mono font-semibold" style="color:${col}">${w} / 40 (${Math.round(w / 40 * 100)}%)</span>
+          </div>
+          <div class="w-full h-3 bg-void rounded-full overflow-hidden border border-violet/35 relative">
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-lavender/60 z-10"></div>
+            <div class="h-full rounded-full" style="width:${(w / 40) * 100}%; background:${col}"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderFig4Tab() {
+      const items = [
+        ['ECMP + DCQCN (Baseline)', 4947, '#9D4EDD', 'Baseline'],
+        ['Adaptive Symphony (Switch-Wide)', 5308, '#FF2A85', '+7.30% slower'],
+        ['Egress-Gated Symphony (Ours)', 4143, '#00F5D4', '−16.3% faster']
+      ];
+      document.getElementById('fig4-chart-area').innerHTML = items.map(([lbl, val, col, note]) => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-lavender">${lbl}</span>
+            <span class="font-mono font-semibold" style="color:${col}">${val.toLocaleString()} ms <span class="text-softlav/80 font-normal">(${note})</span></span>
+          </div>
+          <div class="w-full h-4 bg-plum rounded-full overflow-hidden border border-violet/35">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${(val / 5600) * 100}%; background:${col}; box-shadow:0 0 10px ${col}66;"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* =========================================================================
+       INIT ON WINDOW LOAD
+       ========================================================================= */
+    window.onload = function () {
+      canvas = document.getElementById('fabric-canvas');
+      ctx = canvas.getContext('2d');
+      updateFormulaLab();
+      rollTenPackets();
+      selectTrace('C');
+      renderBaselineChart('both');
+      renderChunksTab();
+      renderFig4Tab();
+      resetSim();
+
+      const initialHash = window.location.hash.replace('#', '');
+      navigateTo(PAGES.some(p => p.id === initialHash) ? initialHash : 'story', false);
+
+      window.addEventListener('hashchange', () => {
+        const h = window.location.hash.replace('#', '');
+        if (PAGES.some(p => p.id === h) && h !== currentPage) {
+          navigateTo(h, false);
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (currentPage === 'simulator') resizeCanvas();
+      });
+
+      // Playful click-on-canvas interaction for switches and bursts
+      canvas.addEventListener('click', (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const xn = (ev.clientX - rect.left) / rect.width;
+        const yn = (ev.clientY - rect.top) / rect.height;
+
+        if (Math.hypot(xn - 0.50, yn - 0.22) < 0.12) {
+          toggleLiveHotspot();
+        } else if (Math.hypot(xn - 0.50, yn - 0.78) < 0.12) {
+          spawnBurst(0.50, 0.78, ['🛡️', '🚀', '✨'], 22);
+          playSfx('jump');
+          speakMario("Looking good! Spine 15 is our quiet escape path.");
+          addSimLog('INTERACT', 'Clicked Spine 15 (Escape Path) → checked queue health!', 'text-cyan');
+        } else if (Math.hypot(xn - 0.23, yn - 0.50) < 0.11) {
+          spawnBurst(0.23, 0.50, ['🔀', '⚡'], 18);
+          playSfx('coin');
+          speakMario("Here's ToR 12, keeping a friendly eye on Symphony!");
+          addSimLog('INTERACT', `Clicked ToR 12 → Symphony α=${simState.alpha}`, 'text-violet');
+        } else if (Math.hypot(xn - 0.77, yn - 0.50) < 0.11) {
+          spawnBurst(0.77, 0.50, ['📦', '🎯'], 18);
+          playSfx('coin');
+          speakMario("ToR 13 keeps packets neatly in order!");
+          addSimLog('INTERACT', `Clicked ToR 13 → VOQ buffering ${simState.voqCount} pkts`, 'text-magenta');
+        } else {
+          spawnBurst(xn, yn, ['✨', '💜', '⚡'], 14);
+          playSfx('coin');
+        }
+      });
+
+      requestAnimationFrame(animLoop);
+    };
+  </script>
+  <!-- Real ns-3 switch trace (Profile F feedback provenance replays) and the switch log console -->
+  <script src="trace-data.js"></script>
+  <script>
+  (function () {
+    var TR = window.PROFILE_F_TRACE || null;
+    var logEl = document.getElementById('swlog');
+    if (!logEl) return;
+    var srcEl = document.getElementById('swlog-src');
+    var statsEl = document.getElementById('swlog-stats');
+    var selSw = document.getElementById('swlog-switch');
+    var selTy = document.getElementById('swlog-type');
+    var rawEl = document.getElementById('swlog-raw');
+    var pauseBtn = document.getElementById('swlog-pause');
+    var dlBtn = document.getElementById('swlog-dl');
+
+    var TREAT = { shared: 'conweave-symphony', separated: 'conweave-symphony-separated' };
+    var SWNAME = { 12: 'ToR 12', 13: 'ToR 13', 14: 'Spine 14', 15: 'Spine 15' };
+    var SWCOL = { 12: '#00F5D4', 13: '#FF4DFF', 14: '#FFB703', 15: '#9D4EDD' };
+    var PATH = { 519: 'via Spine 14', 520: 'via Spine 15', 263: 'via Spine 14', 264: 'via Spine 15' };
+    var CAUSE = { 0: 'none', 1: 'queue', 2: 'Symphony', 3: 'queue + Symphony' };
+    var CAUSECOL = { 1: '#FFB703', 2: '#FF2A85', 3: '#FF4DFF' };
+    function port(sw, p) {
+      if (sw === 12) return ({ 1: 'H0', 2: 'H1', 3: 'H2', 4: 'H3', 5: 'H8', 6: 'H9', 7: 'Spine 14', 8: 'Spine 15' })[p] || ('port ' + p);
+      if (sw === 13) return ({ 1: 'H4', 2: 'H5', 3: 'H6', 4: 'H7', 5: 'H10', 6: 'H11', 7: 'Spine 14', 8: 'Spine 15' })[p] || ('port ' + p);
+      return ({ 1: 'ToR 12', 2: 'ToR 13' })[p] || ('port ' + p);
+    }
+
+    var run = null, runKey = '', idx = 0, lines = [], paused = false, mode = 'model', lastFrac = 0;
+    var st = {};
+    function resetStats() { st = { marksQ: 0, marksS: 0, notifyQ: 0, notifyS: 0, notifyB: 0, excl: 0, blocked: 0, changed: 0, symOnlyRx: 0 }; }
+    resetStats();
+
+    function fmtMs(ns) { return (ns / 1e6).toFixed(6) + ' ms'; }
+    function obj(e) {
+      var f = TR.fields[e[1]], o = {};
+      for (var i = 0; i < f.length; i++) o[f[i]] = e[i + 2];
+      return o;
+    }
+    function esc(t) { return String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+    function describe(e) {
+      var o = obj(e), t = e[1], sw = o.switch, c = o.causes;
+      var cause = '<span style="color:' + (CAUSECOL[c] || '#C7B8EA') + '">' + CAUSE[c] + '</span>';
+      if (t === 0) return ['CE MARK', '#FFB703', 'egress → ' + port(sw, o.port) + ' · pkt #' + o.data_uid + ' · set here: ' + CAUSE[o.local] + ' · cumulative cause: ' + cause];
+      if (t === 1) return ['CE ARRIVAL', '#C7B8EA', 'pkt #' + o.data_uid + ' (flow ' + o.flow_id + ') on path ' + o.path + ' (' + (PATH[o.path] || '') + ') · cause: ' + cause + (c === 2 && runKey.indexOf('separated') > 0 ? ' · <span style="color:#00F5D4">NOTIFY suppressed (separated)</span>' : '')];
+      if (t === 2) return ['NOTIFY', c === 2 ? '#FF2A85' : '#FFB703', 'NOTIFY #' + o.notify_uid + ' → source ToR: path ' + o.path + ' (' + (PATH[o.path] || '') + ') · triggered by pkt #' + o.data_uid + ' · cause: ' + cause + (c === 2 ? ' <span style="color:#FF2A85">· Symphony-only (false congestion)</span>' : '')];
+      if (t === 3) return ['EXCLUDE', '#FF2A85', 'path ' + o.path + ' (' + (PATH[o.path] || '') + ') excluded until ' + fmtMs(o.until_ns) + ' (80 µs) · NOTIFY #' + o.notify_uid];
+      if (t === 4) return ['BLOCKED', '#FF4DFF', 'decision #' + o.decision_uid + ': both paths excluded (' + o.first + ' by NOTIFY #' + o.first_notify_uid + ', ' + o.second + ' by NOTIFY #' + o.second_notify_uid + ') → flow stays put'];
+      if (t === 5) return ['PATH', o.changed ? '#00F5D4' : '#C7B8EA', 'flow ' + o.flow_id + ' epoch ' + o.epoch + ': ' + (o.changed ? 'rerouted ' + o.old + ' → ' + o.new + ' (' + (PATH[o.new] || '') + ')' : 'kept path ' + o.new) + (o.timeout ? ' · after reply timeout' : '')];
+      return ['EVENT', '#C7B8EA', ''];
+    }
+    function rawLine(e) {
+      var o = obj(e), parts = [TR.types[e[1]], 'time_ns=' + (run.start_ns + e[0])];
+      TR.fields[e[1]].forEach(function (k) { parts.push(k + '=' + o[k]); });
+      return parts.join(' ');
+    }
+    function count(e) {
+      var o = obj(e), t = e[1];
+      if (t === 0) { if (o.local === 1 || o.local === 3) st.marksQ++; if (o.local === 2 || o.local === 3) st.marksS++; }
+      if (t === 1 && o.causes === 2) st.symOnlyRx++;
+      if (t === 2) { if (o.causes === 1) st.notifyQ++; else if (o.causes === 2) st.notifyS++; else st.notifyB++; }
+      if (t === 3) st.excl++;
+      if (t === 4) st.blocked++;
+      if (t === 5 && o.changed) st.changed++;
+    }
+    function passes(e) {
+      var o = obj(e);
+      if (selSw.value !== 'all' && String(o.switch) !== selSw.value) return false;
+      if (selTy.value !== 'all' && String(e[1]) !== selTy.value) return false;
+      return true;
+    }
+    function render(e) {
+      var o = obj(e), d = describe(e), sw = o.switch;
+      var div = document.createElement('div');
+      div.style.whiteSpace = rawEl.checked ? 'pre' : 'normal';
+      if (rawEl.checked) {
+        div.innerHTML = '<span style="color:' + SWCOL[sw] + '">' + esc(rawLine(e)) + '</span>';
+      } else {
+        div.innerHTML = '<span style="color:#7E6BA8">[' + fmtMs(run.start_ns + e[0]) + ']</span> ' +
+          '<span style="color:' + SWCOL[sw] + ';font-weight:600;display:inline-block;min-width:68px">' + SWNAME[sw] + '</span> ' +
+          '<span style="color:' + d[1] + ';font-weight:600;display:inline-block;min-width:92px">' + d[0] + '</span> ' +
+          '<span style="color:#E9E2FF">' + d[2] + '</span>';
+      }
+      return div;
+    }
+    function append(nodes) {
+      if (!nodes.length) return;
+      var atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+      var frag = document.createDocumentFragment();
+      nodes.forEach(function (n) { frag.appendChild(n); });
+      logEl.appendChild(frag);
+      while (logEl.children.length > 600) logEl.removeChild(logEl.firstChild);
+      if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+    }
+    function rerenderAll() {
+      logEl.innerHTML = '';
+      if (mode !== 'trace') { modelNotice(); return; }
+      var nodes = [];
+      for (var i = 0; i < idx; i++) if (passes(run.events[i])) nodes.push(render(run.events[i]));
+      append(nodes.slice(-600));
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    function statBox(label, val, col) {
+      return '<div class="rounded-lg border border-violet/35 bg-void/70 px-2.5 py-1.5"><div class="text-softlav/80 text-[10px] uppercase">' + label + '</div><div style="color:' + col + '" class="text-sm font-semibold">' + val + '</div></div>';
+    }
+    function drawStats() {
+      if (mode !== 'trace') { statsEl.innerHTML = ''; return; }
+      statsEl.innerHTML =
+        statBox('Queue CE marks', st.marksQ, '#FFB703') +
+        statBox('Symphony CE marks', st.marksS, '#FF2A85') +
+        statBox('NOTIFY · queue / both', st.notifyQ + ' / ' + st.notifyB, '#FFB703') +
+        statBox('NOTIFY · Symphony-only', st.notifyS, st.notifyS ? '#FF2A85' : '#00F5D4') +
+        statBox('Path changes', st.changed, '#00F5D4') +
+        statBox('Blocked decisions', st.blocked, '#FF4DFF');
+    }
+    function modelNotice() {
+      var d = document.createElement('div');
+      d.style.color = '#C7B8EA';
+      d.innerHTML = 'No saved ns-3 switch trace for this setting. Real switch logs are available for <strong style="color:#FF2A85">Shared CE</strong> and <strong style="color:#00F5D4">Separated Feedback</strong> at <strong>512K</strong> chunks in all four scenarios (seed 1). Choose one of those to replay them. The teaching-model log on the right still runs.';
+      logEl.appendChild(d);
+    }
+
+    function setup() {
+      if (typeof simState === 'undefined') return;
+      var key = simState.scenario + '|' + (TREAT[simState.treatment] || '');
+      var ok = TR && simState.chunk === '512K' && TREAT[simState.treatment] && TR.runs[key];
+      idx = 0; lastFrac = 0; resetStats();
+      if (ok) {
+        mode = 'trace'; run = TR.runs[key]; runKey = key;
+        srcEl.innerHTML = '<span style="color:#00F5D4">● Replaying the real ns-3 trace</span> · ' + (simState.treatment === 'shared' ? 'Shared CE' : 'Separated feedback') + ' · ' + simState.scenario + ' · 512 KiB · seed 1 · seed-1 CCT ' + (run.cct_ns / 1e6).toFixed(3) + ' ms (' + run.events.length.toLocaleString() + ' switch events). Playback is scaled to the collective clock above.';
+      } else {
+        mode = 'model'; run = null; runKey = '';
+        srcEl.innerHTML = '<span style="color:#FFB703">● No saved trace for this setting</span>';
+      }
+      rerenderAll(); drawStats();
+    }
+    function advance() {
+      if (mode !== 'trace' || typeof simState === 'undefined') return;
+      var frac = simState.targetCct > 0 ? Math.min(1, simState.timeMs / simState.targetCct) : 0;
+      if (simState.completed) frac = 1;
+      if (frac < lastFrac) { setup(); return; }
+      lastFrac = frac;
+      var limit = frac >= 1 ? Infinity : frac * run.cct_ns;
+      var nodes = [];
+      while (idx < run.events.length && run.events[idx][0] <= limit) {
+        var e = run.events[idx++]; count(e);
+        if (!paused && passes(e)) nodes.push(render(e));
+      }
+      if (nodes.length > 120) nodes = nodes.slice(-120);
+      append(nodes); drawStats();
+      // Keep the live counters consistent with the replayed trace
+      simState.qNotify = st.notifyQ + st.notifyB;
+      simState.sNotify = st.notifyS;
+      simState.sIgnored = st.symOnlyRx;
+      simState.reroutes = st.changed;
+    }
+
+    selSw.onchange = selTy.onchange = rawEl.onchange = rerenderAll;
+    pauseBtn.onclick = function () { paused = !paused; pauseBtn.textContent = paused ? 'Resume log' : 'Pause log'; if (!paused) rerenderAll(); };
+    dlBtn.onclick = function () {
+      if (mode !== 'trace') return;
+      var txt = run.events.slice(0, idx).map(rawLine).join('\n') + '\n';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+      a.download = 'profile-f-' + runKey.replace('|', '-') + '-seed1-512KiB-switch-log.txt';
+      a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    };
+
+    // Hook into the simulator lifecycle
+    var _reset = window.resetSim, _step = window.stepSim;
+    window.resetSim = function () { _reset.apply(this, arguments); setup(); };
+    window.stepSim = function () { _step.apply(this, arguments); advance(); if (mode === 'trace') updateSimDOM(); };
+    var startHook = window.onload;
+    window.onload = function () { if (startHook) startHook.apply(this, arguments); setup(); };
+  })();
+  </script>
+</body>
+</html>

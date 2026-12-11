@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Symphony × ConWeave — Separating Synchronization and Congestion Feedback</title>
+<meta name="description" content="CSE 589 project: what happens when Symphony's synchronization marks and ConWeave's congestion-aware routing share one ECN bit, and whether separating them helps. Results from 1,600 ns-3 runs.">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<script src="assets/js/header.js" data-root="" data-page="home"></script>
+
+<main id="main">
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow">CSE 589 · Datacenter networks · Final project</div>
+      <h1>Separating <span class="glow">synchronization</span> and <span class="glow">congestion</span> feedback in datacenter networks</h1>
+      <p class="lead">Symphony uses an ECN mark to tell a collective flow "you are ahead, slow down." ConWeave reads the same mark as "this path is congested, avoid it." We studied what happens when both run together in ns-3, and whether giving the two signals separate jobs helps.</p>
+      <p class="byline"><span>Website by <strong>Jaya Singh</strong></span><span>Project contributors: Owen Schillaci, Sayee Naresh Kumar</span><span>University of Michigan · December 2026</span></p>
+      <div class="stats">
+        <div class="stat"><div class="num">1,600</div><div class="lbl">ns-3 runs in the main evaluation</div></div>
+        <div class="stat"><div class="num">10</div><div class="lbl">routing and feedback treatments</div></div>
+        <div class="stat"><div class="num">4 × 4</div><div class="lbl">chunk sizes × workload scenarios</div></div>
+        <div class="stat"><div class="num">10</div><div class="lbl">matched seeds per setting</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">The question</div>
+        <h2>One bit, two meanings</h2>
+        <p>Both mechanisms set the same Congestion Experienced (CE) bit in the packet header. The receiver and the destination switch cannot tell which mechanism set it, so a mark meant for pacing can also steer routing.</p>
+      </div>
+      <div class="flow" aria-label="Feedback chain">
+        <div class="node">Symphony mark<small>"this flow is ahead"</small></div><span class="arrow">→</span>
+        <div class="node">CE = 1<small>same ECN bit</small></div><span class="arrow">→</span>
+        <div class="node">DCQCN sender<small>cuts its rate (wanted)</small></div>
+        <span class="arrow">+</span>
+        <div class="node">ConWeave at dest ToR<small>sends NOTIFY, blocks path 80 µs</small></div><span class="arrow">→</span>
+        <div class="node">Healthy path avoided?<small>the side effect we study</small></div>
+      </div>
+      <div class="split mt-3">
+        <div class="mode-card mode-shared">
+          <span class="tag tag-rose">Shared CE</span>
+          <h3>Any CE mark can trigger a NOTIFY</h3>
+          <p class="mb-0">Queue marks and Symphony-only marks both count as congestion for ConWeave. A pacing mark on an idle path can make ConWeave exclude that path.</p>
+        </div>
+        <div class="mode-card mode-sep">
+          <span class="tag tag-teal">Separated feedback</span>
+          <h3>Only queue-caused marks can trigger a NOTIFY</h3>
+          <p class="mb-0">DCQCN still reacts to both causes, but ConWeave's NOTIFY needs a queue cause (<code>PROFILE_F_QUEUE_ONLY_NOTIFY 1</code>). Symphony keeps pacing; routing listens only to real queues.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-tint">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">What we found</div>
+        <h2>Key findings</h2>
+        <p>All numbers come from the canonical 1 µs Profile F matrix (1,600 ns-3 runs, seeds 1–10). A "win" means the design finished the collective faster than the comparison on the same seed, scenario and chunk size. Full details are under Results in the menu.</p>
+      </div>
+      <div class="grid grid-2">
+        <div class="card finding accent-indigo">
+          <span class="tag">ConWeave + Symphony vs ECMP</span>
+          <div class="big">160 / 160 wins</div>
+          <p>ConWeave with original Symphony finished faster than ECMP + DCQCN in every matched pair, at every chunk size and scenario. Median gains were 21–28%. The separated version also won all 160.</p>
+          <div class="src">Source: results/submission/profile-f-1us/runs.csv</div>
+        </div>
+        <div class="card finding accent-teal">
+          <span class="tag tag-teal">Separation removes false NOTIFYs</span>
+          <div class="big">430 → 0</div>
+          <p>In the hotspot + skew replay (512 KiB, seed 1), Symphony-only marks caused 430 of 687 NOTIFYs with shared CE, and none with separated feedback. At 4 MiB the median NOTIFY count fell from 3,549.5 to 218.5 per run.</p>
+          <div class="src">Source: profile-f-feedback-1us replays; profile-f-1us/runs.csv</div>
+        </div>
+        <div class="card finding accent-amber">
+          <span class="tag tag-amber">…but CCT did not change reliably</span>
+          <div class="big">74 / 160 wins</div>
+          <p>Separated feedback beat shared CE in fewer than half of the matched pairs. Medians ranged from −3.8% to +2.1%, and most intervals include zero. We could not show a completion-time benefit.</p>
+          <div class="src">Source: profile-f-1us/runs.csv (paired by chunk, scenario, seed)</div>
+        </div>
+        <div class="card finding accent-pink">
+          <span class="tag tag-sky">Where Symphony marks matters most</span>
+          <div class="big">144 / 160 wins</div>
+          <p>Egress-aware marking with local α beat original Symphony on ConWeave in 144 of 160 pairs (median +2.7% to +7.0%). It beat standalone ConWeave in 117 of 160. Under ECMP the same change won 155 of 160.</p>
+          <div class="src">Source: profile-f-1us/runs.csv</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>

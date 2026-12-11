@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Experiment design | Symphony × ConWeave</title>
+<meta name="description" content="Profile F experiment design: two-rack 10 Gb/s fabric, 8-rank ring all-reduce, four scenarios, ten treatments, 10 seeds per setting.">
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+<script src="../assets/js/header.js" data-root="../" data-page="experiments"></script>
+
+<main id="main">
+  <section class="hero hero-sm">
+    <div class="container">
+      <div class="breadcrumb"><a href="../">Home</a> / Research / Experiment design</div>
+      <div class="eyebrow">Methodology · Profile F</div>
+      <h1>Experiment <span class="glow">design</span></h1>
+      <p class="lead">The network, workload, scenarios and treatments behind every result on this site. All values below are taken from the ns-3 input files and the results bundle.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container tabs" data-tabs>
+      <div class="tab-list" role="tablist" aria-label="Experiment design sections">
+        <button class="tab-btn" role="tab" id="t-topology" aria-controls="topology">Topology</button>
+        <button class="tab-btn" role="tab" id="t-workload" aria-controls="workload">Workload</button>
+        <button class="tab-btn" role="tab" id="t-scenarios" aria-controls="scenarios">Scenarios</button>
+        <button class="tab-btn" role="tab" id="t-treatments" aria-controls="treatments">Treatments <span class="n">10</span></button>
+        <button class="tab-btn" role="tab" id="t-method" aria-controls="method">Measurement</button>
+      </div>
+
+      <!-- Topology -->
+      <div class="tab-panel" role="tabpanel" id="topology" aria-labelledby="t-topology">
+        <div class="grid grid-2" style="align-items:start">
+          <div class="card topo">
+            <svg viewBox="0 0 560 330" role="img" aria-label="Profile F topology: hosts 0 to 3, 8 and 9 on ToR 12; hosts 4 to 7, 10 and 11 on ToR 13; both ToRs connect to spines 14 and 15">
+              <defs><linearGradient id="sp" x1="0" x2="1"><stop offset="0" stop-color="#4F46E5"/><stop offset="1" stop-color="#0EA5E9"/></linearGradient></defs>
+              <g stroke="#94A3B8" stroke-width="2">
+                <line x1="150" y1="150" x2="200" y2="60"/><line x1="150" y1="150" x2="360" y2="60"/>
+                <line x1="410" y1="150" x2="200" y2="60"/><line x1="410" y1="150" x2="360" y2="60"/>
+              </g>
+              <g stroke="#CBD5E1" stroke-width="1.5">
+                <line x1="150" y1="172" x2="40" y2="250"/><line x1="150" y1="172" x2="84" y2="250"/><line x1="150" y1="172" x2="128" y2="250"/><line x1="150" y1="172" x2="172" y2="250"/><line x1="150" y1="172" x2="216" y2="250"/><line x1="150" y1="172" x2="260" y2="250"/>
+                <line x1="410" y1="172" x2="300" y2="250"/><line x1="410" y1="172" x2="344" y2="250"/><line x1="410" y1="172" x2="388" y2="250"/><line x1="410" y1="172" x2="432" y2="250"/><line x1="410" y1="172" x2="476" y2="250"/><line x1="410" y1="172" x2="520" y2="250"/>
+              </g>
+              <g font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+                <rect x="145" y="38" width="110" height="40" rx="10" fill="url(#sp)"/><text x="200" y="63" fill="#fff">Spine 14</text>
+                <rect x="305" y="38" width="110" height="40" rx="10" fill="url(#sp)"/><text x="360" y="63" fill="#fff">Spine 15</text>
+                <rect x="95" y="140" width="110" height="40" rx="10" fill="#0B1B3F"/><text x="150" y="165" fill="#fff">ToR 12</text>
+                <rect x="355" y="140" width="110" height="40" rx="10" fill="#0B1B3F"/><text x="410" y="165" fill="#fff">ToR 13</text>
+              </g>
+              <g font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">
+                <g fill="#EEF2FF" stroke="#6366F1"><rect x="24" y="250" width="32" height="26" rx="6"/><rect x="68" y="250" width="32" height="26" rx="6"/><rect x="112" y="250" width="32" height="26" rx="6"/><rect x="156" y="250" width="32" height="26" rx="6"/></g>
+                <g fill="#FFFBEB" stroke="#F59E0B"><rect x="200" y="250" width="32" height="26" rx="6"/><rect x="244" y="250" width="32" height="26" rx="6"/></g>
+                <g fill="#EEF2FF" stroke="#6366F1"><rect x="284" y="250" width="32" height="26" rx="6"/><rect x="328" y="250" width="32" height="26" rx="6"/><rect x="372" y="250" width="32" height="26" rx="6"/><rect x="416" y="250" width="32" height="26" rx="6"/></g>
+                <g fill="#FFFBEB" stroke="#F59E0B"><rect x="460" y="250" width="32" height="26" rx="6"/><rect x="504" y="250" width="32" height="26" rx="6"/></g>
+                <g fill="#0F172A"><text x="40" y="267">H0</text><text x="84" y="267">H1</text><text x="128" y="267">H2</text><text x="172" y="267">H3</text><text x="216" y="267">H8</text><text x="260" y="267">H9</text><text x="300" y="267">H4</text><text x="344" y="267">H5</text><text x="388" y="267">H6</text><text x="432" y="267">H7</text><text x="476" y="267">H10</text><text x="520" y="267">H11</text></g>
+              </g>
+              <g font-family="Inter, sans-serif" font-size="11" fill="#475569"><text x="24" y="305">■ ring ranks (H0–H7)</text><text x="200" y="305" fill="#B45309">■ hotspot senders H8, H9 → receivers H10, H11</text></g>
+            </svg>
+          </div>
+          <div>
+            <h2>A two-rack, two-path fabric</h2>
+            <ul>
+              <li><strong>12 hosts, 4 switches.</strong> ToR 12 serves hosts 0–3, 8, 9. ToR 13 serves hosts 4–7, 10, 11.</li>
+              <li><strong>Two equal-cost paths</strong> between the racks: through spine 14 or spine 15.</li>
+              <li><strong>All links 10 Gb/s</strong> with 1 µs one-way propagation delay.</li>
+              <li>Each ToR has six 10 Gb/s host ports and two 10 Gb/s uplinks, so traffic across racks is 3:1 oversubscribed.</li>
+              <li>Hosts 8–11 only carry the background hotspot traffic.</li>
+            </ul>
+            <p class="small muted">Source: <code>config/profile_f_topology.txt</code></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Workload -->
+      <div class="tab-panel" role="tabpanel" id="workload" aria-labelledby="t-workload" hidden>
+        <div class="grid grid-2" style="align-items:start">
+          <div>
+            <h2>8-rank ring all-reduce</h2>
+            <p>The ring alternates between racks, so every step crosses the spine layer:</p>
+            <div class="pill-row"><span class="pill">0</span>→<span class="pill">4</span>→<span class="pill">1</span>→<span class="pill">5</span>→<span class="pill">2</span>→<span class="pill">6</span>→<span class="pill">3</span>→<span class="pill">7</span>→<span class="pill">0</span></div>
+            <ul>
+              <li>7 reduce-scatter steps + 7 all-gather steps = <strong>14 steps, 112 transfers</strong>.</li>
+              <li>The collective starts at 10 ms of simulated time.</li>
+              <li>A rank can start its next step after the previous transfer it depends on is ACKed and any local processing delay has passed.</li>
+              <li>At 512 KiB per transfer, each rank contributes 4 MiB and the ring moves 56 MiB across racks.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Chunk sizes</h3>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Chunk</th><th class="num">Bytes</th><th class="num">Payload across racks</th></tr></thead>
+              <tbody>
+                <tr><td>512 KiB</td><td class="num">524,288</td><td class="num">56 MiB</td></tr>
+                <tr><td>1 MiB</td><td class="num">1,048,576</td><td class="num">112 MiB</td></tr>
+                <tr><td>2 MiB</td><td class="num">2,097,152</td><td class="num">224 MiB</td></tr>
+                <tr><td>4 MiB</td><td class="num">4,194,304</td><td class="num">448 MiB</td></tr>
+              </tbody>
+            </table></div>
+            <p class="small muted mt-2 mb-0">Source: <code>docs/reproduction.md</code>; <code>config/profile_f_scenario.txt</code> (<code>RING_JOB 0 4 1 5 2 6 3 7</code>, <code>FLOWGEN_START_TIME 0.01</code>)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scenarios -->
+      <div class="tab-panel" role="tabpanel" id="scenarios" aria-labelledby="t-scenarios" hidden>
+        <h2>Four scenarios</h2>
+        <div class="grid grid-2">
+          <div class="card accent-indigo"><span class="tag">clean</span><h3>No perturbation</h3><p>Only the ring runs. Shows the baseline cost of each design.</p></div>
+          <div class="card accent-amber"><span class="tag tag-amber">hotspot</span><h3>Congestion on spine 14</h3><p>Hosts 8 and 9 each send 8 MiB to hosts 10 and 11 starting at 9.95 ms. Their data is pinned to ToR 12 → spine 14 → ToR 13. Spine 15 is the free alternate.</p></div>
+          <div class="card accent-rose"><span class="tag tag-rose">skew</span><h3>A slow rank</h3><p>Rank 1 (host 4) waits an extra 250 µs after each predecessor ACK for its 13 dependent transfers. Its first launch is not delayed.</p></div>
+          <div class="card accent-teal"><span class="tag tag-teal">both</span><h3>Hotspot + skew</h3><p>Both perturbations together. This is where congestion and misalignment overlap most.</p></div>
+        </div>
+      </div>
+
+      <!-- Treatments -->
+      <div class="tab-panel" role="tabpanel" id="treatments" aria-labelledby="t-treatments" hidden>
+        <h2>Ten treatments</h2>
+        <p>Every treatment uses DCQCN (<code>CC_MODE 1</code>), the same workload, and the same DCQCN settings. Only the routing and marking flags change.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Treatment</th><th>Routing</th><th>Symphony marking</th><th>α adaptation</th><th>ConWeave NOTIFY</th><th>Flags</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ECMP + DCQCN</strong><br><span class="small muted mono">dcqcn</span></td><td>ECMP</td><td>Off</td><td>—</td><td>—</td><td class="mono small">LB 0 · SYM 0</td></tr>
+            <tr><td><strong>ECMP + Symphony</strong><br><span class="small muted mono">symphony</span></td><td>ECMP</td><td>Original (switch-wide)</td><td>Switch-wide</td><td>—</td><td class="mono small">LB 0 · SYM 2</td></tr>
+            <tr><td><strong>ECMP + egress-aware, local α</strong><br><span class="small muted mono">symphony-egress-alpha</span></td><td>ECMP</td><td>Egress-aware</td><td>Same egress</td><td>—</td><td class="mono small">LB 0 · SYM 3 · EGRESS_ALPHA 1</td></tr>
+            <tr><td><strong>ConWeave</strong><br><span class="small muted mono">conweave</span></td><td>ConWeave</td><td>Off</td><td>—</td><td>Queue CE</td><td class="mono small">LB 9 · SYM 0</td></tr>
+            <tr><td><strong>Original · shared CE</strong><br><span class="small muted mono">conweave-symphony</span></td><td>ConWeave</td><td>Original</td><td>Switch-wide</td><td>Any CE</td><td class="mono small">LB 9 · SYM 2</td></tr>
+            <tr><td><strong>Original · separated</strong><br><span class="small muted mono">conweave-symphony-separated</span></td><td>ConWeave</td><td>Original</td><td>Switch-wide</td><td>Queue cause only</td><td class="mono small">LB 9 · SYM 2 · QUEUE_ONLY 1</td></tr>
+            <tr><td><strong>Egress gate · shared CE</strong><br><span class="small muted mono">conweave-symphony-egress</span></td><td>ConWeave</td><td>Egress-aware</td><td>Switch-wide</td><td>Any CE</td><td class="mono small">LB 9 · SYM 3</td></tr>
+            <tr><td><strong>Egress gate · separated</strong><br><span class="small muted mono">conweave-symphony-egress-separated</span></td><td>ConWeave</td><td>Egress-aware</td><td>Switch-wide</td><td>Queue cause only</td><td class="mono small">LB 9 · SYM 3 · QUEUE_ONLY 1</td></tr>
+            <tr><td><strong>Local α · shared CE</strong><br><span class="small muted mono">conweave-symphony-egress-alpha</span></td><td>ConWeave</td><td>Egress-aware</td><td>Same egress</td><td>Any CE</td><td class="mono small">LB 9 · SYM 3 · EGRESS_ALPHA 1</td></tr>
+            <tr><td><strong>Local α · separated</strong><br><span class="small muted mono">conweave-symphony-egress-alpha-separated</span></td><td>ConWeave</td><td>Egress-aware</td><td>Same egress</td><td>Queue cause only</td><td class="mono small">LB 9 · SYM 3 · EGRESS_ALPHA 1 · QUEUE_ONLY 1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="small muted mt-2">Flag names: <code>LB_MODE</code>, <code>SYMPHONY_MODE</code>, <code>SYMPHONY_EGRESS_ALPHA</code>, <code>PROFILE_F_QUEUE_ONLY_NOTIFY</code>. All treatments use <code>SYMPHONY_ADAPTIVE_ALPHA 1</code> and <code>SYMPHONY_GAIN 0.01</code> where Symphony is on. Source: <code>results/submission/profile-f-1us/effective-configs.json</code>.</p>
+        <div class="callout callout-info"><strong>What "separated" changes:</strong> DCQCN still reacts to CE from either cause. Only ConWeave's NOTIFY needs a queue cause; a packet marked for both reasons still qualifies. ConWeave checks CE at the destination ToR's ingress.</div>
+      </div>
+
+      <!-- Method -->
+      <div class="tab-panel" role="tabpanel" id="method" aria-labelledby="t-method" hidden>
+        <div class="grid grid-2" style="align-items:start">
+          <div>
+            <h2>How we measure</h2>
+            <ul>
+              <li><strong>Metric:</strong> collective completion time (CCT), from launch to the last ACK of the 112th transfer.</li>
+              <li><strong>Design:</strong> 10 treatments × 4 chunk sizes × 4 scenarios × seeds 1–10 = <strong>1,600 runs</strong>, all completed.</li>
+              <li><strong>Pairing:</strong> two treatments are compared only on the same seed, scenario and chunk size.</li>
+              <li><strong>Reporting:</strong> median paired gain <code>100 × (1 − variant / reference)</code>, a pointwise 95% bootstrap interval, and wins out of 10.</li>
+              <li><strong>Validation:</strong> the runner checked all 112 transfers and 104 dependency releases of every run against the saved ledgers (179,200 and 166,400 records in total).</li>
+              <li><strong>Data:</strong> the canonical 1 µs matrix in <code>results/submission/profile-f-1us/</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Fixed network settings</h3>
+            <div class="table-wrap"><table><tbody>
+              <tr><td>PFC</td><td class="mono">ENABLE_PFC 1</td></tr>
+              <tr><td>ECN marking (RED)</td><td class="mono">Kmin 50 KB · Kmax 100 KB · Pmax 0.2</td></tr>
+              <tr><td>DCQCN</td><td class="mono">EWMA_GAIN 1/256 · RATE_AI 40 Mb/s · RATE_HAI 100 Mb/s</td></tr>
+              <tr><td>DCQCN α update interval</td><td class="mono">ALPHA_RESUME_INTERVAL 1 µs</td></tr>
+              <tr><td>Packet payload</td><td class="mono">1000 B</td></tr>
+              <tr><td>ConWeave path pause</td><td class="mono">80 µs</td></tr>
+              <tr><td>ConWeave VOQ flush margin</td><td class="mono">16 µs</td></tr>
+              <tr><td>ConWeave reply slack · TX expiry · VOQ wait</td><td class="mono">40 · 1,000 · 500 µs</td></tr>
+              <tr><td>Symphony window · adaptation threshold</td><td class="mono">100 µs · 25%</td></tr>
+              <tr><td>Wall-clock limit per run</td><td class="mono">120 s</td></tr>
+            </tbody></table></div>
+            <p class="small muted mt-2 mb-0">Source: <code>config/profile_f_scenario.txt</code>, <code>results/submission/profile-f-1us/effective-configs.json</code></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

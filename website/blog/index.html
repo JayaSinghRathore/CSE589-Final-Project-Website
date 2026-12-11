@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When a pacing signal looks like congestion | Symphony × ConWeave</title>
+<meta name="description" content="Symphony and ConWeave both use the ECN bit, but for different reasons. We ran 1,600 ns-3 experiments to see what happens when they share it, and whether separating the two signals helps.">
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<script src="../assets/js/header.js" data-root="../" data-page="blog"></script>
+
+<main id="main">
+  <section class="hero hero-sm">
+    <div class="container">
+      <div class="breadcrumb"><a href="../">Home</a> / Research / Blog post</div>
+      <div class="eyebrow">Project blog post · Datacenter networks</div>
+      <h1>When a <span class="glow">pacing signal</span> looks like <span class="glow">congestion</span></h1>
+      <p class="lead">Two good ideas, one shared bit. What we learned from running Symphony and ConWeave together in 1,600 ns-3 experiments, and why the obvious fix did not give the speed-up we expected.</p>
+      <p class="byline"><span>By <strong>Jaya Singh</strong></span><span>Project contributors: Owen Schillaci, Sayee Naresh Kumar</span><span>CSE 589 · University of Michigan · December 2026</span><span>~15 min read</span></p>
+      <div class="tags-row"><span>RDMA</span><span>ECN</span><span>DCQCN</span><span>Load balancing</span><span>Collective communication</span><span>ns-3</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container article-layout">
+      <aside class="toc" aria-label="On this page">
+        <h4>On this page</h4>
+        <a href="#tldr">TL;DR</a>
+        <a href="#why">1. Why this matters</a>
+        <a href="#background">2. Background</a>
+        <a href="#problem">3. One bit, two meanings</a>
+        <a href="#idea">4. Our idea</a>
+        <a href="#setup">5. How we tested it</a>
+        <a href="#results">6. What we found</a>
+        <a href="#trace">7. Inside one packet</a>
+        <a href="#wrong-turns">8. Wrong turns</a>
+        <a href="#limits">9. Limits and next steps</a>
+        <a href="#conclusion">10. Conclusion</a>
+        <a href="#references">References</a>
+      </aside>
+
+      <article class="prose">
+        <div class="tldr" id="tldr">
+          <h3>TL;DR</h3>
+          <p>Symphony and ConWeave both read and write the same ECN bit, but they mean different things by it. We built a <strong>separated feedback</strong> mode so that only real queue congestion can make ConWeave avoid a path. It worked as a mechanism: it removed every Symphony-only path notification we traced. But it did not reliably make the collective finish faster. The bigger win came from changing <em>where</em> Symphony marks packets.</p>
+        </div>
+
+        <div class="takeaways" aria-label="Key takeaways">
+          <div class="takeaway" style="--acc:#6366F1"><b>160 / 160</b>ConWeave + Symphony beat ECMP + DCQCN in every matched pair (median 21–28% faster).</div>
+          <div class="takeaway" style="--acc:#14B8A6"><b>1,269 → 0</b>Symphony-only NOTIFYs once feedback is separated (four seed-1 replays).</div>
+          <div class="takeaway" style="--acc:#F59E0B"><b>74 / 160</b>Separated beat shared CE in under half of the pairs: no clear speed-up.</div>
+          <div class="takeaway" style="--acc:#EC4899"><b>144 / 160</b>Egress-aware marking with local α beat original Symphony on ConWeave.</div>
+        </div>
+
+        <h2 id="why" class="num">Why this matters</h2>
+        <p>Training a large model spreads the work across many GPUs. After every step, the GPUs have to combine their results, usually with an operation called <strong>all-reduce</strong>. A common way to do this is a <strong>ring</strong>: each GPU sends a chunk to its neighbour, waits for the next chunk, and repeats. With 8 GPUs, one all-reduce is 14 steps.</p>
+        <p>A ring is like a relay race where every runner must finish a lap before the next lap can start. If one runner is slow, everyone waits. So in a collective, <strong>being ahead does not help</strong>. A flow that runs ahead only takes bandwidth that a lagging flow needs. The number that matters is the <strong>collective completion time (CCT)</strong>: how long until the very last transfer is done.</p>
+        <p>Two recent systems attack this from different sides. Symphony tries to keep the ring steps lined up. ConWeave tries to keep traffic off congested paths. Both are good ideas, and a real datacenter could easily run both. Our question was simple: <em>do they get along?</em></p>
+
+        <h2 id="background" class="num">Background: three pieces</h2>
+        <div class="concepts">
+          <div class="concept" style="--acc:#0EA5E9"><h4>ECN + DCQCN</h4>When a switch queue grows, the switch sets the <strong>CE</strong> (Congestion Experienced) bit in the packet header. The receiver sends a CNP back, and the sender's DCQCN rate control slows down.</div>
+          <div class="concept" style="--acc:#F59E0B"><h4>Symphony</h4>The switch tracks which ring step each packet belongs to. If a packet is <strong>ahead</strong> of the slowest step it has seen, the switch may set CE on purpose, so DCQCN slows that flow and the laggards can catch up.</div>
+          <div class="concept" style="--acc:#A855F7"><h4>ConWeave</h4>Load balancing between ToR switches. If a packet arrives at the destination ToR with CE set, ConWeave sends a <strong>NOTIFY</strong> back. The source ToR <strong>excludes that path for 80 µs</strong> and can move flows to another path, with a reordering queue (VOQ) to keep packets in order.</div>
+        </div>
+        <p>Symphony decides whether to mark with a probability that grows with how far ahead a packet is. In the simulator code it is:</p>
+<pre><code>p = min(1, gain × α × psn / psn_rec)
+# gain = 0.01, α adapts every 100 µs window,
+# psn = packet's position in its chunk, psn_rec = slowest step's position</code></pre>
+        <p>α goes up when at least 25% of packets in a window are outpacing, and down otherwise.</p>
+
+        <h2 id="problem" class="num">The problem: one bit, two meanings</h2>
+        <p>Both mechanisms use the <strong>same single bit</strong>. When Symphony marks a packet just because it is ahead, the destination ToR has no way to know. To ConWeave it looks exactly like a queue building up. So ConWeave can block a path that is actually fine, and push traffic onto the other path, which might be the one that really is congested.</p>
+        <blockquote class="pull">A mark that means "slow down a little" ends up meaning "this path is broken for the next 80 µs."</blockquote>
+        <p>This is not just a theory. We replayed four runs (512 KiB chunks, seed 1) with detailed logging that records <em>why</em> each CE bit was set. With shared CE, Symphony-only marks caused most of the NOTIFYs in every scenario: 225 of 248 in the clean run, and 430 of 687 with a hotspot and a slow rank.</p>
+        <figure class="fig">
+          <img src="../assets/figures/notify-by-cause.png" alt="Stacked bars of NOTIFY counts by cause for shared and separated feedback in four scenarios" loading="lazy">
+          <figcaption><strong>Figure 1 · Where NOTIFYs come from.</strong> ConWeave + original Symphony, 512 KiB, seed 1. Orange NOTIFYs were triggered only by a Symphony mark. Under separated feedback they disappear.</figcaption>
+        </figure>
+
+        <h2 id="idea" class="num">Our idea: separate the feedback</h2>
+        <p>We kept the bit on the wire exactly the same. Instead, the switch remembers <strong>why</strong> a packet was marked: queue (1), Symphony (2), or both (3). Then we changed one rule at the destination ToR:</p>
+<pre><code># Shared CE (original):   any CE         → NOTIFY → path excluded 80 µs
+# Separated feedback:     cause has queue → NOTIFY
+#                          Symphony-only  → no NOTIFY (sender still gets a CNP)
+PROFILE_F_QUEUE_ONLY_NOTIFY 1</code></pre>
+        <div class="split">
+          <div class="mode-card mode-shared"><span class="tag tag-rose">Shared CE</span><p class="mb-0">Queue <em>or</em> Symphony mark → NOTIFY → path excluded. Simple, but pacing marks steer routing.</p></div>
+          <div class="mode-card mode-sep"><span class="tag tag-teal">Separated</span><p class="mb-0">Only a queue cause (or both) → NOTIFY. DCQCN still slows the sender on every CE, so Symphony keeps its pacing effect.</p></div>
+        </div>
+        <p>The key point is that we did <strong>not</strong> take anything away from Symphony or DCQCN. We only changed <em>which feedback is allowed to influence routing</em>.</p>
+
+        <h2 id="setup" class="num">How we tested it</h2>
+        <p>We used a packet-level ns-3 simulator that combines ConWeave, DCQCN and Symphony (<a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener">code on GitHub</a>). Our main setup is called <strong>Profile F</strong>.</p>
+        <div class="table-wrap"><table class="setup-table"><tbody>
+          <tr><td>Fabric</td><td>2 ToRs (12, 13), 2 spines (14, 15), 12 hosts, all links 10 Gb/s with 1 µs delay</td></tr>
+          <tr><td>Workload</td><td>8-rank ring all-reduce across racks (0 → 4 → 1 → 5 → 2 → 6 → 3 → 7), 14 steps, 112 transfers</td></tr>
+          <tr><td>Scenarios</td><td>Clean · Hotspot (two 8 MiB flows pinned through spine 14) · Rank skew (rank 1 waits +250 µs per step) · Both</td></tr>
+          <tr><td>Chunk sizes</td><td>512 KiB, 1 MiB, 2 MiB, 4 MiB</td></tr>
+          <tr><td>Treatments</td><td>10 (ECMP or ConWeave × no / original / egress-aware Symphony × shared / separated feedback)</td></tr>
+          <tr><td>Seeds</td><td>1–10 for every setting → <strong>1,600 runs</strong>, all completed</td></tr>
+          <tr><td>DCQCN</td><td>α updated every 1 µs; RED marking 50–100 KB, max probability 0.2; PFC on</td></tr>
+        </tbody></table></div>
+        <p class="mt-2">Small differences between runs are easy to over-read, so we always <strong>pair</strong> runs: two designs are only compared on the same seed, scenario and chunk size. For each comparison we report the median gain, a 95% bootstrap interval, and how many of the 10 seeds the design won. <a href="../experiments/">Full experiment design here.</a></p>
+
+        <h2 id="results" class="num">What we found</h2>
+
+        <h3>Finding 1 · Together, they clearly beat ECMP</h3>
+        <p>ConWeave with Symphony finished faster than ECMP + DCQCN in <strong>all 160 matched pairs</strong>, at every chunk size and scenario, with median gains of 21–28%. Against ECMP + Symphony it also won 160 of 160.</p>
+        <figure class="fig">
+          <img src="../assets/figures/overall-cct.png" alt="Median CCT by chunk size for ECMP + DCQCN, ConWeave, ConWeave + original Symphony and ConWeave + egress-aware local alpha" loading="lazy">
+          <figcaption><strong>Figure 2 · Median CCT across chunk sizes.</strong> ECMP (blue) is clearly slowest. The ConWeave designs are close together.</figcaption>
+        </figure>
+        <div class="means"><strong>What this means:</strong> most of this gain comes from ConWeave's adaptive routing itself. Adding original Symphony on top of ConWeave did <em>not</em> beat ConWeave alone (58 of 160 wins).</div>
+
+        <h3>Finding 2 · Separation removes false NOTIFYs…</h3>
+        <p>Separation did exactly what it was designed to do. In the four replays, Symphony-only NOTIFYs went from <strong>1,269 to 0</strong>. In the full matrix at 4 MiB with hotspot and skew, the median NOTIFY count fell from <strong>3,549.5 to 218.5</strong> per run.</p>
+
+        <h3>Finding 3 · …but completion time barely moved</h3>
+        <p>Separated feedback beat shared CE in only <strong>74 of 160</strong> pairs. Medians ranged from −3.8% to +2.1%, and most intervals include zero.</p>
+        <figure class="fig">
+          <img src="../assets/figures/feedback-separation.png" alt="Paired CCT gain of separated versus shared CE across chunk sizes with 95% intervals" loading="lazy">
+          <figcaption><strong>Figure 3 · Separated vs shared CE.</strong> Median paired gain with 95% bootstrap intervals, 10 seeds per point. Most intervals cross zero.</figcaption>
+        </figure>
+        <div class="means"><strong>Why so little change?</strong> A NOTIFY only matters if a flow actually makes a path decision while the path is excluded. In the replays, only <strong>1–9 path changes per run</strong> followed a Symphony-only exclusion. Most exclusions simply expired. Also, an interval that includes zero does not prove the two designs are equal; it means we could not detect a difference with 10 seeds.</div>
+
+        <h3>Finding 4 · Where Symphony marks matters more than who listens</h3>
+        <p>Original Symphony marks <strong>switch-wide</strong>. It can slow a flow even when no lagging flow shares that output port, so the rate cut helps nobody. On a larger 32-host fabric, we found that <strong>92.3%</strong> of original Symphony's marking decisions (79,408 of 86,075 in a 70 ms window) happened when no earlier-step packet was waiting on that egress.</p>
+        <p>The codebase has two changes for this:</p>
+        <ul>
+          <li><strong>Egress-aware marking</strong>: only mark if an earlier step of the same collective is actually queued on that port.</li>
+          <li><strong>Local α</strong>: adapt α using only packets on the same egress.</li>
+        </ul>
+        <p>Together they beat original Symphony on ConWeave in <strong>144 of 160</strong> pairs (median +2.7% to +7.0%) and beat standalone ConWeave in <strong>117 of 160</strong> (up to +8.9%). Under plain ECMP the same change won <strong>155 of 160</strong>, so the gain does not depend on ConWeave.</p>
+        <figure class="fig">
+          <img src="../assets/figures/ablation-4mib.png" alt="Grouped bars at 4 MiB comparing ConWeave, original Symphony, egress gate, and egress gate with local alpha" loading="lazy">
+          <figcaption><strong>Figure 4 · 4 MiB ablation.</strong> Median CCT for ConWeave alone and three Symphony variants, under shared and separated feedback.</figcaption>
+        </figure>
+        <div class="means"><strong>What this means:</strong> the egress gate does most of the work (it beat original Symphony in 147 of 160 pairs). Once the gate is on, local α vs switch-wide α is a toss-up (71 of 160).</div>
+
+        <h3>Finding 5 · The same story on a bigger fabric</h3>
+        <p>We also rebuilt the setting from Symphony's Figure 4: 32 hosts, 4 ToRs, 4 spines, dedicated NIC rails, 8 MB transfers. With one seed, original Symphony was <strong>7.3% slower</strong> than plain DCQCN, while egress-aware Symphony was <strong>16.3% faster</strong> than DCQCN and 22.0% faster than original Symphony.</p>
+        <figure class="fig">
+          <img src="../assets/figures/figure4-egress.png" alt="Bar chart of Figure 4 reconstruction CCT: DCQCN 4.947 s, original Symphony 5.308 s, egress-aware Symphony 4.143 s" loading="lazy">
+          <figcaption><strong>Figure 5 · Figure 4 reconstruction (seed 1 only).</strong> One run per design, so treat this as a direction, not a final number.</figcaption>
+        </figure>
+
+        <h2 id="trace" class="num">Inside one packet</h2>
+        <p>Averages hide the mechanism, so the simulator can log every mark and routing decision. Here is a real sequence from the shared-CE replay (hotspot + skew, 512 KiB, seed 1). Times are ns-3 nanoseconds, and the collective starts at 10 ms.</p>
+<pre><code>ECN_PROV_MARK  time_ns=11118137 switch=15 port=2 data_uid=14135 local=2 causes=2
+CW_PROV_RX     time_ns=11119975 switch=13 data_uid=14135 flow_id=85 path=520 epoch=2 phase=0 ecn=3 causes=2 old_epoch=0
+CW_PROV_NOTIFY time_ns=11119975 switch=13 path=520 data_uid=14135 notify_uid=14523 causes=2</code></pre>
+        <ol>
+          <li><strong>Spine 15</strong> marks packet 14135 only because it is ahead (<code>causes=2</code> = Symphony).</li>
+          <li>About 1.8 µs later the packet reaches <strong>ToR 13</strong> with CE set.</li>
+          <li>ConWeave sends NOTIFY 14523 for <strong>path 520</strong>, the path through spine 15. That is the path <em>without</em> the hotspot.</li>
+        </ol>
+        <p>Under separated feedback, the same kind of mark still produces a CNP for DCQCN, but no NOTIFY. You can watch thousands of these events in the <a href="../simulator/">game simulator's switch log console</a>, which replays the real trace.</p>
+
+        <h2 id="wrong-turns" class="num">Wrong turns we took</h2>
+        <p>Some of the most useful lessons came from things that did not go as planned.</p>
+        <ul>
+          <li><strong>We expected separation to speed things up.</strong> It was the obvious fix, and the NOTIFY numbers looked great. The CCT data said otherwise, and we had to accept that.</li>
+          <li><strong>One parameter changed the story.</strong> In an earlier set of runs, DCQCN updated its α every 55 µs. There, original Symphony on ConWeave looked 37–50% slower at 2 MiB. In the final runs with 1 µs updates, that gap mostly disappeared (−0.2% to −2.1% median). We now report only the final 1 µs runs, and we learned to check that a big effect survives a reasonable change in settings.</li>
+          <li><strong>Local α looked like the hero at first.</strong> In the older runs, local α seemed to clearly beat switch-wide α. In the final data, the egress gate gets almost all of the credit.</li>
+        </ul>
+
+        <h2 id="limits" class="num">Limits and next steps</h2>
+        <ul>
+          <li><strong>Small fabric.</strong> Profile F has two racks and two paths. Bigger fabrics with more path choices may react more to false NOTIFYs.</li>
+          <li><strong>One collective pattern.</strong> We only tested ring all-reduce. All-to-all or tree collectives may behave differently.</li>
+          <li><strong>Figure 4 is one seed.</strong> It needs more seeds before we trust the size of the effect.</li>
+          <li><strong>Build provenance.</strong> The exact source revision of the built binary was not recorded (the archived checkout head is <code>cec722a</code>).</li>
+          <li><strong>Next:</strong> measure whether each Symphony mark actually helps a lagging flow, then decide which feedback loop should hear it. A two-bit signal (pace vs congest) on real hardware would also be interesting.</li>
+        </ul>
+
+        <h2 id="conclusion" class="num">Conclusion</h2>
+        <p>Sharing one ECN bit between a pacing mechanism and a load balancer does create false congestion signals, and separating them removes those signals cleanly. But in our experiments, completion time depended much more on <em>where</em> Symphony marks than on <em>who listens</em> to the mark. If you combine in-network pacing with adaptive routing, start by making the pacing marks precise. Then worry about who hears them.</p>
+        <p>Want to explore more? Try the <a href="../simulator/">game simulator</a>, browse the <a href="../results/">full results</a>, or <a href="../documentation/#reproduce">reproduce the runs</a>.</p>
+
+        <h2 id="references">References</h2>
+        <ol class="refs">
+          <li>Y. Jin, X. Z. Khooi, R. Yao, M. C. Chan. <em>Symphony: Taming Step Misalignments in the Network for Ring-based Collective Operations.</em> <a href="https://arxiv.org/abs/2604.16880" target="_blank" rel="noopener">arXiv:2604.16880</a>.</li>
+          <li>C. H. Song, X. Z. Khooi, R. Joshi, I. Choi, J. Li, M. C. Chan. <em>Network Load Balancing with In-network Reordering Support for RDMA.</em> SIGCOMM 2023. <a href="https://doi.org/10.1145/3603269.3604849" target="_blank" rel="noopener">doi:10.1145/3603269.3604849</a>.</li>
+          <li>Y. Zhu et al. <em>Congestion Control for Large-Scale RDMA Deployments.</em> SIGCOMM 2015. <a href="https://doi.org/10.1145/2785956.2787484" target="_blank" rel="noopener">doi:10.1145/2785956.2787484</a>.</li>
+          <li>Project ns-3 codebase and results: <a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener">OwenSchillaci/Conweave-Symphony</a> (branch <code>submission-cleanup</code>, <code>results/submission/</code>).</li>
+          <li>HPCC ns-3 RDMA implementation: <a href="https://github.com/alibaba-edu/High-Precision-Congestion-Control" target="_blank" rel="noopener">alibaba-edu/High-Precision-Congestion-Control</a>.</li>
+        </ol>
+
+        <h3>Acknowledgements</h3>
+        <p>This post is based on our CSE 589 team project at the University of Michigan. Thanks to project contributors <strong>Owen Schillaci</strong> and <strong>Sayee Naresh Kumar</strong> for their work on the ns-3 codebase, experiments and analysis.</p>
+
+        <h3>Cite this post</h3>
+<pre><code>@misc{singh2026pacing,
+  author       = {Jaya Singh},
+  title        = {When a Pacing Signal Looks Like Congestion:
+                  Separating Synchronization and Congestion Feedback
+                  in Datacenter Networks},
+  howpublished = {CSE 589 project blog, University of Michigan},
+  year         = {2026},
+  month        = dec
+}</code></pre>
+
+        <div class="author-box">
+          <div class="avatar" aria-hidden="true">JS</div>
+          <div><strong>Jaya Singh</strong> is a student at the University of Michigan and built this website, the blog and both interactive simulators for the CSE 589 final project.</div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script src="../assets/js/site.js"></script>
+<script>
+  (function () {
+    var bar = document.getElementById('progress');
+    function upd() { var h = document.documentElement; var p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight); bar.style.width = (p * 100).toFixed(1) + '%'; }
+    window.addEventListener('scroll', upd, { passive: true }); upd();
+  })();
+</script>
+</body>
+</html>

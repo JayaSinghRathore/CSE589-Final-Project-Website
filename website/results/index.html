@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Results | Symphony × ConWeave</title>
+<meta name="description" content="Measured ns-3 results: collective completion time for ten treatments across four chunk sizes and four scenarios, seed-matched comparisons, mechanism counters and figures.">
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+<script src="../assets/js/header.js" data-root="../" data-page="results"></script>
+
+<main id="main">
+  <section class="hero hero-sm">
+    <div class="container">
+      <div class="breadcrumb"><a href="../">Home</a> / Results</div>
+      <div class="eyebrow">Evaluation · measured in ns-3</div>
+      <h1>Measured <span class="glow">results</span></h1>
+      <p class="lead">Every number on this page is read from the project's canonical ns-3 results: 1,600 completed runs, ten treatments, seeds 1–10. Nothing here comes from the browser simulators.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container tabs" data-tabs>
+      <div class="tab-list" role="tablist" aria-label="Results sections">
+        <button class="tab-btn" role="tab" id="t-findings" aria-controls="findings">Key findings</button>
+        <button class="tab-btn" role="tab" id="t-explorer" aria-controls="explorer">CCT explorer</button>
+        <button class="tab-btn" role="tab" id="t-paired" aria-controls="paired">Paired comparisons</button>
+        <button class="tab-btn" role="tab" id="t-mechanisms" aria-controls="mechanisms">Mechanism counters</button>
+        <button class="tab-btn" role="tab" id="t-figures" aria-controls="figures">Figures <span class="n">5</span></button>
+        <button class="tab-btn" role="tab" id="t-data" aria-controls="data">Data &amp; provenance</button>
+      </div>
+
+      <!-- Findings -->
+      <div class="tab-panel" role="tabpanel" id="findings" aria-labelledby="t-findings">
+        <div class="callout callout-info mt-0"><strong>Data source.</strong> The canonical 1 µs DCQCN Profile F matrix from the project's report (<code>results/submission/profile-f-1us</code>): 1,600 completed runs, ten treatments, four chunk sizes, four scenarios, seeds 1–10. Wins count seeds where the variant was strictly faster.</div>
+        <div class="grid grid-2">
+          <div class="card finding accent-indigo">
+            <span class="tag">1 · ConWeave + Symphony vs ECMP</span>
+            <div class="big">160 / 160</div>
+            <p>ConWeave + original Symphony beat ECMP + DCQCN in every matched pair (median +21% to +28%) and ECMP + Symphony in every pair (+20% to +29%). The separated version also won 160 / 160 against ECMP + DCQCN.</p>
+          </div>
+          <div class="card finding accent-teal">
+            <span class="tag tag-teal">2 · Separation removes Symphony-only NOTIFYs</span>
+            <div class="big">1,269 → 0</div>
+            <p>Across the four seed-1 replays at 512 KiB, Symphony-only marks triggered 1,269 NOTIFYs with shared CE and none with separated feedback. In the full matrix at 4 MiB (hotspot + skew), median NOTIFYs fell from 3,549.5 to 218.5 per run.</p>
+          </div>
+          <div class="card finding accent-amber">
+            <span class="tag tag-amber">3 · No reliable CCT change from separation</span>
+            <div class="big">74 / 160</div>
+            <p>Separated feedback beat shared CE (original Symphony) in 74 of 160 pairs, with medians from −3.8% to +2.1%. With local α it won 81 of 160. Intervals mostly include zero, which shows no detectable benefit, not equivalence.</p>
+          </div>
+          <div class="card finding accent-pink">
+            <span class="tag tag-rose">4 · Original Symphony does not beat ConWeave</span>
+            <div class="big">58 / 160</div>
+            <p>Adding original Symphony to ConWeave won only 58 of 160 pairs against ConWeave alone (59 with separated feedback). Medians ranged from −5.2% to +3.6%.</p>
+          </div>
+          <div class="card finding accent-sky">
+            <span class="tag tag-sky">5 · Egress-aware marking with local α helps</span>
+            <div class="big">144 / 160</div>
+            <p>On ConWeave with shared CE, egress-aware marking with local α beat original Symphony in 144 of 160 pairs (median +2.7% to +7.0%) and beat standalone ConWeave in 117 of 160 (up to +8.9%).</p>
+          </div>
+          <div class="card finding accent-violet">
+            <span class="tag">6 · The gain does not need ConWeave</span>
+            <div class="big">155 / 160</div>
+            <p>Under ECMP, the same egress-aware, local-α change beat original Symphony in 155 of 160 pairs (median +1.6% to +9.4%). Local α vs switch-wide α with the egress gate already on was not consistent (71 of 160).</p>
+          </div>
+          <div class="card finding accent-rose">
+            <span class="tag tag-amber">7 · Figure 4 reconstruction (one seed)</span>
+            <div class="big">−16.3%</div>
+            <p>On the 32-host Figure 4 fabric with 8 MB transfers, original Symphony was 7.3% slower than DCQCN (5.308 s vs 4.947 s). Egress-aware Symphony finished in 4.143 s: 16.3% faster than DCQCN and 22.0% faster than original Symphony. Seed 1 only.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Explorer -->
+      <div class="tab-panel" role="tabpanel" id="explorer" aria-labelledby="t-explorer" hidden>
+        <div class="controls">
+          <div class="field"><label for="ex-chunk">Chunk size</label><select class="select" id="ex-chunk"></select></div>
+          <div class="field"><label for="ex-scen">Scenario</label><select class="select" id="ex-scen"></select></div>
+          <div class="field"><label>View</label><div class="seg" id="ex-view"><button type="button" aria-pressed="true" data-v="chart">Chart</button><button type="button" aria-pressed="false" data-v="table">Table</button></div></div>
+        </div>
+        <div class="chart" id="ex-chart">
+          <div class="chart-title" id="ex-title"></div>
+          <div class="chart-sub">Median CCT over 10 seeds (ms, lower is faster). The thin line shows the interquartile range. Darkest bar = fastest.</div>
+          <div id="ex-bars"></div>
+        </div>
+        <div class="table-wrap" id="ex-table" hidden></div>
+      </div>
+
+      <!-- Paired -->
+      <div class="tab-panel" role="tabpanel" id="paired" aria-labelledby="t-paired" hidden>
+        <div class="controls">
+          <div class="field"><label for="pc-comp">Comparison</label><select class="select" id="pc-comp" style="min-width:340px"></select></div>
+          <div class="field"><label for="pc-chunk">Chunk size</label><select class="select" id="pc-chunk"></select></div>
+        </div>
+        <div class="chart">
+          <div class="chart-title" id="pc-title"></div>
+          <div class="chart-sub">Median paired gain over 10 seeds: 100 × (1 − variant CCT / reference CCT). Blue = variant faster, red = variant slower. Wins = seeds where the variant was faster. Hover a bar for its 95% bootstrap interval.</div>
+          <div id="pc-bars"></div>
+          <div class="legend"><span><i style="background:#257DE0"></i>variant faster</span><span><i style="background:#EC4647"></i>variant slower</span></div>
+        </div>
+        <h3 class="mt-3">All chunk sizes</h3>
+        <div class="table-wrap" id="pc-table"></div>
+      </div>
+
+      <!-- Mechanisms -->
+      <div class="tab-panel" role="tabpanel" id="mechanisms" aria-labelledby="t-mechanisms" hidden>
+        <div class="controls">
+          <div class="field"><label for="mc-chunk">Chunk size</label><select class="select" id="mc-chunk"></select></div>
+          <div class="field"><label for="mc-scen">Scenario</label><select class="select" id="mc-scen"></select></div>
+        </div>
+        <p class="small muted">Median per run over 10 seeds. Marks are counted at switch dequeue; NOTIFY and exclusion counts come from ConWeave at the ToRs; VOQ packets were held for reordering at the destination ToR.</p>
+        <div class="table-wrap" id="mc-table"></div>
+      </div>
+
+      <!-- Figures -->
+      <div class="tab-panel" role="tabpanel" id="figures" aria-labelledby="t-figures" hidden>
+        <p class="muted">Drawn from the saved datasets in <code>results/submission/</code>. Click any figure to enlarge.</p>
+        <div class="grid grid-2">
+          <figure class="fig"><img src="../assets/figures/overall-cct.png" alt="Median CCT by chunk size for ECMP + DCQCN, ConWeave, ConWeave + original Symphony and ConWeave + egress-aware local alpha, four scenarios" loading="lazy"><figcaption><strong>Median CCT across chunk sizes</strong>ECMP is clearly slowest. The three ConWeave designs are close, with egress-aware local α lowest at 2 and 4 MiB.</figcaption></figure>
+          <figure class="fig"><img src="../assets/figures/feedback-separation.png" alt="Paired CCT gain of separated versus shared CE with 95% intervals" loading="lazy"><figcaption><strong>Separated vs shared CE</strong>Median paired gain with 95% bootstrap intervals. Most intervals cross zero.</figcaption></figure>
+          <figure class="fig"><img src="../assets/figures/notify-by-cause.png" alt="NOTIFY counts by cause for shared and separated feedback in four scenarios" loading="lazy"><figcaption><strong>NOTIFYs by cause</strong>Seed-1 replays at 512 KiB. Separation removes every Symphony-only NOTIFY.</figcaption></figure>
+          <figure class="fig"><img src="../assets/figures/ablation-4mib.png" alt="Median CCT at 4 MiB for ConWeave, original Symphony, egress gate, and egress gate with local alpha" loading="lazy"><figcaption><strong>4 MiB ablation</strong>ConWeave alone, original Symphony, the egress gate, and the gate with local α.</figcaption></figure>
+          <figure class="fig"><img src="../assets/figures/figure4-egress.png" alt="Figure 4 reconstruction CCT for DCQCN, original Symphony, and egress-aware Symphony" loading="lazy"><figcaption><strong>Figure 4 reconstruction</strong>32 hosts, 8 MB transfers, seed 1.</figcaption></figure>
+        </div>
+      </div>
+
+      <!-- Data -->
+      <div class="tab-panel" role="tabpanel" id="data" aria-labelledby="t-data" hidden>
+        <div class="grid grid-2" style="align-items:start">
+          <div>
+            <h2>Where the numbers come from</h2>
+            <ul>
+              <li><strong>Profile F matrix (canonical):</strong> <code>results/submission/profile-f-1us/</code> on the <code>submission-cleanup</code> branch. 1,600 / 1,600 runs completed, DCQCN α update interval 1 µs.</li>
+              <li><strong>Validation:</strong> 179,200 transfer records and 166,400 dependency releases checked against the saved ledgers.</li>
+              <li><strong>Feedback provenance:</strong> eight detailed replays (512 KiB, seed 1, shared and separated, four scenarios) that match their matrix rows exactly.</li>
+              <li><strong>Figure 4:</strong> seed-1 DCQCN, original and egress-aware Symphony runs on the 32-host dedicated-rail fabric.</li>
+              <li><strong>Our statistics:</strong> medians, wins and 95% percentile bootstrap intervals (10,000 matched resamples) are computed from <code>runs.csv</code>, paired by chunk, scenario and seed.</li>
+            </ul>
+            <div class="callout callout-warn"><strong>Older data.</strong> <code>results/final-evaluation/</code> on <code>main</code> holds an earlier 55 µs matrix, used in some presentation slides. Its numbers differ, so it is not used on this site.</div>
+            <div class="callout callout-warn"><strong>Known gap.</strong> The exact source revision of the built binary is not recorded. The archived checkout head is <code>cec722a</code>.</div>
+          </div>
+          <div class="card">
+            <h3>Files</h3>
+            <div class="table-wrap"><table><tbody>
+              <tr><td class="mono small">profile-f-1us/runs.csv</td><td>Per-run CCT and counters</td></tr>
+              <tr><td class="mono small">profile-f-1us/mechanism-metrics.csv</td><td>α, pacing, utilization, CNP tails</td></tr>
+              <tr><td class="mono small">profile-f-1us/effective-configs.json</td><td>Settings for each run</td></tr>
+              <tr><td class="mono small">profile-f-feedback-1us/</td><td>Provenance replays and port samples</td></tr>
+              <tr><td class="mono small">figure4-1us/</td><td>Figure 4 off / on / egress runs</td></tr>
+              <tr><td class="mono small">checksums.sha256</td><td>Verify the compact inputs</td></tr>
+            </tbody></table></div>
+            <p class="mt-2 mb-0"><a class="btn btn-outline" href="https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup/results/submission" target="_blank" rel="noopener">Open data on GitHub ↗</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="viz-tip" id="viz-tip" role="tooltip"></div>
+
+<script src="../assets/data/results-data.js"></script>
+<script>
+(function () {
+  var D = window.PROJECT_RESULTS;
+  var CH = [['524288', '512 KiB'], ['1048576', '1 MiB'], ['2097152', '2 MiB'], ['4194304', '4 MiB']];
+  var SC = [['clean', 'Clean'], ['hotspot', 'Hotspot'], ['skew', 'Rank skew'], ['both', 'Hotspot + skew']];
+  var T = [
+    ['dcqcn', 'ECMP + DCQCN'], ['symphony', 'ECMP + Symphony'], ['symphony-egress-alpha', 'ECMP + egress-aware, local α'],
+    ['conweave', 'ConWeave'], ['conweave-symphony', 'Original · shared CE'], ['conweave-symphony-separated', 'Original · separated'],
+    ['conweave-symphony-egress', 'Egress gate · shared CE'], ['conweave-symphony-egress-separated', 'Egress gate · separated'],
+    ['conweave-symphony-egress-alpha', 'Local α · shared CE'], ['conweave-symphony-egress-alpha-separated', 'Local α · separated']
+  ];
+  var TN = {}; T.forEach(function (t) { TN[t[0]] = t[1]; });
+  var tip = document.getElementById('viz-tip');
+  function fill(sel, opts, val) { sel.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join(''); if (val) sel.value = val; }
+  function lbl(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return k; }
+  function bindTip(el, html) {
+    el.addEventListener('mousemove', function (e) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+    el.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+  }
+
+  // ---- CCT explorer ----
+  var exC = document.getElementById('ex-chunk'), exS = document.getElementById('ex-scen');
+  fill(exC, CH, '524288'); fill(exS, SC, 'both');
+  function drawExplorer() {
+    var cell = D.cct[exC.value][exS.value];
+    var rows = T.map(function (t) { return [t[0], t[1]].concat(cell[t[0]]); });
+    var max = Math.max.apply(null, rows.map(function (r) { return r[4]; })) * 1.05;
+    var min = Math.min.apply(null, rows.map(function (r) { return r[2]; }));
+    document.getElementById('ex-title').textContent = lbl(CH, exC.value) + ' · ' + lbl(SC, exS.value);
+    var host = document.getElementById('ex-bars'); host.innerHTML = '';
+    rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'bar-row';
+      row.innerHTML = '<div class="lbl">' + r[1] + '</div><div class="bar-track"><div class="bar' + (r[2] === min ? ' hl' : '') + '" style="left:0;width:' + (r[2] / max * 100) + '%"></div><div class="bar-iqr" style="left:' + (r[3] / max * 100) + '%;width:' + ((r[4] - r[3]) / max * 100) + '%"></div></div><div class="val">' + r[2].toFixed(2) + ' ms</div>';
+      bindTip(row, '<strong>' + r[1] + '</strong><br>Median ' + r[2].toFixed(2) + ' ms<br>IQR ' + r[3].toFixed(2) + '–' + r[4].toFixed(2) + ' ms<br>n = 10 seeds');
+      host.appendChild(row);
+    });
+    document.getElementById('ex-table').innerHTML = '<table><thead><tr><th>Treatment</th><th class="num">Median (ms)</th><th class="num">Q1</th><th class="num">Q3</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + r[1] + '</td><td class="num">' + r[2].toFixed(2) + '</td><td class="num">' + r[3].toFixed(2) + '</td><td class="num">' + r[4].toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  exC.onchange = exS.onchange = drawExplorer;
+  document.querySelectorAll('#ex-view button').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('#ex-view button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      document.getElementById('ex-chart').hidden = b.dataset.v !== 'chart';
+      document.getElementById('ex-table').hidden = b.dataset.v !== 'table';
+    };
+  });
+  drawExplorer();
+
+  // ---- Paired comparisons ----
+  var COMPS = [
+    ['conweave-symphony-separated|conweave-symphony', 'Original Symphony: separated vs shared CE'],
+    ['conweave-symphony-egress-alpha-separated|conweave-symphony-egress-alpha', 'Local α: separated vs shared CE'],
+    ['conweave-symphony-egress-alpha|conweave-symphony', 'Local α vs original Symphony (ConWeave, shared CE)'],
+    ['symphony-egress-alpha|symphony', 'Local α vs original Symphony (ECMP)'],
+    ['conweave-symphony-egress-alpha|conweave', 'Local α (shared) vs ConWeave'],
+    ['conweave-symphony-egress-alpha-separated|conweave', 'Local α (separated) vs ConWeave'],
+    ['conweave-symphony-egress-alpha|conweave-symphony-egress', 'Local α vs switch-wide α (egress gate, shared)'],
+    ['conweave-symphony|conweave', 'Original Symphony (shared) vs ConWeave'],
+    ['conweave-symphony-separated|conweave', 'Original Symphony (separated) vs ConWeave'],
+    ['conweave-symphony|dcqcn', 'ConWeave + Symphony (shared) vs ECMP + DCQCN'],
+    ['conweave-symphony|symphony', 'ConWeave + Symphony (shared) vs ECMP + Symphony'],
+    ['conweave-symphony-separated|dcqcn', 'ConWeave + Symphony (separated) vs ECMP + DCQCN'],
+    ['symphony|dcqcn', 'ECMP + Symphony vs ECMP + DCQCN']
+  ];
+  var pc = document.getElementById('pc-comp'), pch = document.getElementById('pc-chunk');
+  fill(pc, COMPS); fill(pch, CH, '524288');
+  function drawPaired() {
+    var parts = pc.value.split('|');
+    document.getElementById('pc-title').textContent = TN[parts[0]] + ' vs ' + TN[parts[1]] + ' · ' + lbl(CH, pch.value);
+    var vals = SC.map(function (s) { return [s[1]].concat(D.paired[pc.value + '|' + pch.value + '|' + s[0]]); });
+    var lim = Math.max(5, Math.max.apply(null, vals.map(function (v) { return Math.abs(v[1]); }))) * 1.1;
+    var host = document.getElementById('pc-bars'); host.innerHTML = '';
+    vals.forEach(function (v) {
+      var g = v[1], w = Math.abs(g) / lim * 50;
+      var row = document.createElement('div'); row.className = 'bar-row';
+      row.innerHTML = '<div class="lbl">' + v[0] + '</div><div class="bar-track"><div class="bar-zero" style="left:50%"></div><div class="bar' + (g < 0 ? ' neg-bar' : '') + '" style="left:' + (g < 0 ? 50 - w : 50) + '%;width:' + w + '%"></div></div><div class="val">' + (g > 0 ? '+' : '') + g.toFixed(1) + '% · ' + v[2] + '/' + v[3] + '</div>';
+      bindTip(row, '<strong>' + v[0] + '</strong><br>Median paired gain ' + (g > 0 ? '+' : '') + g.toFixed(2) + '%<br>95% CI [' + v[4].toFixed(1) + ', ' + v[5].toFixed(1) + ']%<br>Variant faster in ' + v[2] + ' of ' + v[3] + ' seeds');
+      host.appendChild(row);
+    });
+    var head = '<tr><th>Chunk</th>' + SC.map(function (s) { return '<th class="num">' + s[1] + '</th>'; }).join('') + '<th class="num">Total wins</th></tr>';
+    var body = CH.map(function (c) {
+      var tot = 0, n = 0;
+      var cells = SC.map(function (s) { var v = D.paired[pc.value + '|' + c[0] + '|' + s[0]]; tot += v[1]; n += v[2]; return '<td class="num"><span class="' + (v[0] >= 0 ? 'pos' : 'neg') + '">' + (v[0] > 0 ? '+' : '') + v[0].toFixed(1) + '%</span> · ' + v[1] + '/10<br><span class="small muted">[' + v[3].toFixed(1) + ', ' + v[4].toFixed(1) + ']</span></td>'; }).join('');
+      return '<tr><td>' + c[1] + '</td>' + cells + '<td class="num"><strong>' + tot + '/' + n + '</strong></td></tr>';
+    }).join('');
+    document.getElementById('pc-table').innerHTML = '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  }
+  pc.onchange = pch.onchange = drawPaired;
+  drawPaired();
+
+  // ---- Mechanism counters ----
+  var mc = document.getElementById('mc-chunk'), ms = document.getElementById('mc-scen');
+  fill(mc, CH, '524288'); fill(ms, SC, 'both');
+  var COLS = [['queue_marks', 'Queue marks'], ['symphony_marks', 'Symphony marks'], ['notify', 'NOTIFYs'], ['forwarded_reroutes', 'Reroutes'], ['reply_timeouts', 'Reply timeouts'], ['voq_packets', 'VOQ packets'], ['voq_max_ns', 'Max VOQ wait (µs)'], ['hot_queue_peak_bytes', 'Hot queue peak (KB)']];
+  function drawMech() {
+    var cell = D.counters[mc.value][ms.value];
+    var head = '<tr><th>Treatment</th>' + COLS.map(function (c) { return '<th class="num">' + c[1] + '</th>'; }).join('') + '</tr>';
+    var body = T.map(function (t) {
+      var v = cell[t[0]];
+      return '<tr><td>' + t[1] + '</td>' + COLS.map(function (c) {
+        var x = v[c[0]];
+        if (c[0] === 'voq_max_ns') x = x / 1000; else if (c[0] === 'hot_queue_peak_bytes') x = x / 1000;
+        return '<td class="num">' + (Math.round(x * 10) / 10).toLocaleString() + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    document.getElementById('mc-table').innerHTML = '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  }
+  mc.onchange = ms.onchange = drawMech;
+  drawMech();
+})();
+</script>
+<script src="../assets/js/site.js"></script>
+</body>
+</html>
