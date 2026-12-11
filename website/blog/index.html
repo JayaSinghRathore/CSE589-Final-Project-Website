@@ -28,7 +28,7 @@
       <aside class="toc index-box" aria-label="Index">
         <div class="index-head"><span class="ic" aria-hidden="true">☰</span>Index</div>
         <ol>
-          <li class="pre"><a href="#tldr">TL;DR &amp; key takeaways</a></li>
+          <li class="pre"><a href="#tldr">Summary</a></li>
           <li><a href="#why">Why this matters</a></li>
           <li><a href="#background">Background</a></li>
           <li><a href="#problem">One bit, two meanings</a></li>
@@ -78,7 +78,7 @@
         <h2 id="problem" class="num">The problem: one bit, two meanings</h2>
         <p>Both mechanisms use the <strong>same single bit</strong>. When Symphony marks a packet just because it is ahead, the destination ToR has no way to know. To ConWeave it looks exactly like a queue building up. So ConWeave can block a path that is actually fine, and push traffic onto the other path, which might be the one that really is congested.</p>
         <blockquote class="pull">A mark that means "slow down a little" ends up meaning "this path is broken for the next 80 µs."</blockquote>
-        <p>This is not just a theory. We replayed four runs (512 KiB chunks, seed 1) with detailed logging that records <em>why</em> each CE bit was set. With shared CE, Symphony-only marks caused most of the NOTIFYs in every scenario: 225 of 248 in the clean run, and 430 of 687 with a hotspot and a slow rank.</p>
+        <p>We saw this in our own runs. We replayed four runs (512 KiB chunks, seed 1) with detailed logging that records <em>why</em> each CE bit was set. With shared CE, Symphony-only marks caused most of the NOTIFYs in every scenario: 225 of 248 in the clean run, and 430 of 687 with a hotspot and a slow rank.</p>
         <figure class="fig">
           <img src="../assets/figures/notify-by-cause.png" alt="Stacked bars of NOTIFY counts by cause for shared and separated feedback in four scenarios" loading="lazy">
           <figcaption><strong>Figure 1 · Where NOTIFYs come from.</strong> ConWeave + original Symphony, 512 KiB, seed 1. Pink NOTIFYs were triggered only by a Symphony mark. Under separated feedback they disappear.</figcaption>
@@ -94,7 +94,7 @@ PROFILE_F_QUEUE_ONLY_NOTIFY 1</code></pre>
           <div class="mode-card mode-shared"><span class="tag tag-rose">Shared CE</span><p class="mb-0">Queue <em>or</em> Symphony mark → NOTIFY → path excluded. Simple, but pacing marks steer routing.</p></div>
           <div class="mode-card mode-sep"><span class="tag tag-teal">Separated</span><p class="mb-0">Only a queue cause (or both) → NOTIFY. DCQCN still slows the sender on every CE, so Symphony keeps its pacing effect.</p></div>
         </div>
-        <p>The key point is that we did <strong>not</strong> take anything away from Symphony or DCQCN. We only changed <em>which feedback is allowed to influence routing</em>.</p>
+        <p>We did <strong>not</strong> take anything away from Symphony or DCQCN. We only changed <em>which feedback is allowed to influence routing</em>.</p>
 
         <h2 id="setup" class="num">How we tested it</h2>
         <p>We used a packet-level ns-3 simulator that combines ConWeave, DCQCN and Symphony (<a href="https://github.com/OwenSchillaci/Conweave-Symphony" target="_blank" rel="noopener">code on GitHub</a>). Our main setup is called <strong>Profile F</strong>.</p>
@@ -181,8 +181,8 @@ CW_PROV_NOTIFY time_ns=11119975 switch=13 path=520 data_uid=14135 notify_uid=145
         </ul>
 
         <h2 id="conclusion" class="num">Conclusion</h2>
-        <p>Sharing one ECN bit between a pacing mechanism and a load balancer does create false congestion signals, and separating them removes those signals cleanly. But in our experiments, completion time depended much more on <em>where</em> Symphony marks than on <em>who listens</em> to the mark. If you combine in-network pacing with adaptive routing, start by making the pacing marks precise. Then worry about who hears them.</p>
-        <p>Want to explore more? Try the <a href="../simulator/">game simulator</a>, browse the <a href="../results/">full results</a>, or <a href="../documentation/#reproduce">reproduce the runs</a>.</p>
+        <p>Sharing one ECN bit between a pacing mechanism and a load balancer does create false congestion signals, and separating them removes those signals. But in our experiments, completion time depended much more on <em>where</em> Symphony marks than on <em>who listens</em> to the mark. If you combine in-network pacing with adaptive routing, start by making the pacing marks precise. Then worry about who hears them.</p>
+        <p>You can also try the <a href="../simulator/">game simulator</a>, browse the <a href="../results/">full results</a>, or <a href="../documentation/#reproduce">reproduce the runs</a>.</p>
 
         <h2 id="references">References</h2>
         <ol class="refs">

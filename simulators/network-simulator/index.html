@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="Jaya Singh" />
   <meta name="description" content="Standalone, browser-based educational simulator for CSE 589: Separating Synchronization and Congestion Feedback in Datacenter Networks (Symphony + ConWeave)." />
-  <title>Interactive Datacenter Feedback Simulator — CSE 589 Final Project</title>
+  <title>Interactive Datacenter Feedback Simulator | CSE 589 Final Project</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -1192,7 +1192,7 @@
 
             <!-- DCQCN CNP Return Arc -->
             <path id="insp-cnp-path" d="M 672 104 Q 376 212 80 104" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-dasharray="5,5" opacity="0.22" />
-            <text x="376" y="206" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="ui-monospace, monospace">DCQCN CNP (sender rate cut — always sent)</text>
+            <text x="376" y="206" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="ui-monospace, monospace">DCQCN CNP (sender rate cut, always sent)</text>
 
             <!-- H0 Sender -->
             <rect x="20" y="44" width="115" height="58" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="2" />
@@ -1568,7 +1568,7 @@
             '<h4>Spine 15 (Alternate / Escape Path)</h4>' +
             '<p>Illustrative queue level: <strong>' + simState.q15Level + ' KB</strong>. ' +
             (simState.excl15Timer > 0
-              ? '<strong>Currently excluded (' + Math.ceil(simState.excl15Timer) + ' &mu;s left)</strong> — flows on Spine 14 cannot reroute here until the timer expires.'
+              ? '<strong>Currently excluded (' + Math.ceil(simState.excl15Timer) + ' &mu;s left)</strong>: flows on Spine 14 cannot reroute here until the timer expires.'
               : 'Currently open and available for ConWeave rerouting off congested Spine 14.') + '</p>';
         }
         box.innerHTML = html;

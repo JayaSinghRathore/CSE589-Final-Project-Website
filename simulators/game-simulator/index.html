@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="Jaya Singh" />
   <meta name="description" content="Interactive research blogpost and live Profile F datacenter network simulator by Jaya Singh, exploring shared vs. separated ECN/CE feedback between Symphony and ConWeave." />
-  <title>Separating Synchronization and Congestion Feedback in Datacenter Networks — by Jaya Singh</title>
+  <title>Separating Synchronization and Congestion Feedback in Datacenter Networks | Jaya Singh</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -225,10 +225,7 @@
       </nav>
 
       <div class="flex items-center gap-2">
-        <button id="global-voice-btn" onclick="toggleVoice()" title="Toggle cartoon voice commentary"
-           class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/90 hover:bg-violet/35 border border-amber/60 text-amber transition-all active:scale-95">
-          <span id="global-voice-icon">🗣️</span><span id="global-voice-label" class="hidden sm:inline">Voice: ON</span>
-        </button>
+        
         <a href="../" class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-plum/80 hover:bg-violet/30 border border-cyan/50 text-cyan transition-colors" title="Back to the project website">
           <span>←</span><span>Project site</span>
         </a>
@@ -273,7 +270,7 @@
           </h1>
 
           <p class="text-sm sm:text-base text-softlav max-w-3xl leading-relaxed">
-            In distributed AI training, <strong class="text-lavender">Symphony</strong> uses the ECN <code class="font-mono text-neonpink">CE=1</code> bit to throttle outpacing ranks, while <strong class="text-lavender">ConWeave</strong> reads the exact same bit to exclude congested spine paths for 80 µs. Explore what happens when both run together—and what changes when we separate their signals.
+            In distributed AI training, <strong class="text-lavender">Symphony</strong> uses the ECN <code class="font-mono text-neonpink">CE=1</code> bit to throttle outpacing ranks, while <strong class="text-lavender">ConWeave</strong> reads the exact same bit to exclude congested spine paths for 80 µs. Explore what happens when both run together, and what changes when we separate their signals.
           </p>
 
           <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -401,7 +398,7 @@
                 <span id="insp-cw-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neonpink text-lavender font-semibold">FALSE NOTIFY → 80 µs BLOCK</span>
               </div>
               <p id="insp-cw-desc" class="text-xs sm:text-sm text-softlav leading-relaxed">
-                In Shared CE mode, Dest ToR 13 cannot distinguish a Symphony mark from queue buildup—so it fires a ConWeave <code class="font-mono text-lavender">NOTIFY</code> and blocks a healthy spine for 80 µs.
+                In Shared CE mode, Dest ToR 13 cannot tell a Symphony mark from queue buildup, so it fires a ConWeave <code class="font-mono text-lavender">NOTIFY</code> and blocks a healthy spine for 80 µs.
               </p>
             </div>
           </div>
@@ -441,9 +438,7 @@
             <button id="sim-sfx-btn" onclick="toggleSfx()" title="Toggle arcade sound effects" class="px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-cyan/45 text-cyan font-mono text-xs transition-all active:scale-95">
               🔊 SFX
             </button>
-            <button id="sim-voice-btn" onclick="toggleVoice()" title="Toggle cartoon Mario voice" class="px-3 py-2 rounded-xl bg-plum hover:bg-violet/35 border border-amber/60 text-amber font-mono text-xs transition-all active:scale-95">
-              🗣️ Voice
-            </button>
+            
           </div>
         </div>
 
@@ -838,7 +833,7 @@
       <div id="tab-panel-baseline" class="glass-card rounded-2xl p-6 sm:p-8">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h3 class="text-lg font-bold text-lavender">Median Collective Completion Time (ms) — 512 KiB</h3>
+            <h3 class="text-lg font-bold text-lavender">Median Collective Completion Time (ms), 512 KiB</h3>
             <p class="text-xs text-softlav mt-0.5">Lower is better · 10 paired seeds per scenario</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
@@ -878,7 +873,7 @@
       <div id="tab-panel-prov" class="hidden glass-card rounded-2xl p-6 sm:p-8 space-y-6">
         <div>
           <h3 class="text-lg font-bold text-lavender mb-1">NOTIFY Provenance at ToR 13 (512 KiB, Hotspot + Skew, Seed 1)</h3>
-          <p class="text-xs text-softlav mb-5">Direct proof that feedback separation cleanly eliminates Symphony-only NOTIFYs.</p>
+          <p class="text-xs text-softlav mb-5">With separated feedback, Symphony-only marks no longer trigger any NOTIFY.</p>
           <div class="grid sm:grid-cols-3 gap-4">
             <div class="bg-void/80 border border-cyan/35 rounded-xl p-5">
               <div class="text-xs font-mono text-cyan uppercase">Queue-Only CE → NOTIFY</div>
@@ -925,7 +920,7 @@
             <span class="text-xs font-mono text-cyan">0 Lost · 0 Duplicated across 570 QPs</span>
           </div>
           <p class="text-xs sm:text-sm text-softlav leading-relaxed">
-            Under hotspot load, <code class="font-mono text-lavender">TAIL</code> occasionally arrived 16–32 µs later than estimated, causing the 16 µs VOQ backup timer to flush early (<strong class="text-amber">15 timer flushes across 14 of 200 baseline runs</strong>). The receiver detected the gap, sent a NACK, and the sender repaired the missing prefix cleanly—occurring in plain ConWeave as well, confirming Symphony does not cause packet loss.
+            Under hotspot load, <code class="font-mono text-lavender">TAIL</code> occasionally arrived 16–32 µs later than estimated, causing the 16 µs VOQ backup timer to flush early (<strong class="text-amber">15 timer flushes across 14 of 200 baseline runs</strong>). The receiver detected the gap, sent a NACK, and the sender resent the missing part. This also happens in plain ConWeave, so Symphony is not the cause.
           </p>
         </div>
       </div>
@@ -956,7 +951,7 @@
               </div>
             </div>
             <div class="bg-void/75 border border-violet/35 rounded-xl p-4 text-xs text-softlav leading-relaxed">
-              <strong class="text-lavender">RQ1 Finding:</strong> Our baseline showed less severe step misalignment than the paper's setup. Even though Symphony reduced misalignment, <strong class="text-neonpink">switch-wide marking throttled non-contending flows</strong> and increased CCT—motivating our Egress-Aware gate (RQ2).
+              <strong class="text-lavender">RQ1 Finding:</strong> Our baseline showed less severe step misalignment than the paper's setup. Even though Symphony reduced misalignment, <strong class="text-neonpink">switch-wide marking throttled non-contending flows</strong> and increased CCT. This is why we tried the Egress-Aware gate (RQ2).
             </div>
           </div>
 
@@ -1009,7 +1004,7 @@
     <!-- ==================== PAGE 6: KEY TAKEAWAYS & LIMITATIONS ==================== -->
     <section id="takeaways" data-page="takeaways" class="page-view hidden max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
       <div class="text-xs font-mono uppercase tracking-widest text-magenta mb-2">06 · Conclusion</div>
-      <h2 class="text-2xl sm:text-4xl font-bold text-lavender mb-8">Key Takeaways</h2>
+      <h2 class="text-2xl sm:text-4xl font-bold text-lavender mb-8">Conclusions</h2>
 
       <div class="grid md:grid-cols-3 gap-6 mb-12">
         <div class="glass-card-pink rounded-2xl p-6 border-t-4 border-t-neonpink">
@@ -1381,7 +1376,7 @@
       targetCct: 21.84,
       completed: false,
       soundEnabled: true,
-      voiceEnabled: true,
+      voiceEnabled: false,
       ranks: Array(8).fill(0),
       stepMin: 1,
       alpha: 1,
@@ -1470,6 +1465,7 @@
 
     /* Modest, Playful Cartoon Mario-Style Voice + Speech Bubble */
     function speakMario(phrase) {
+      return; // spoken voice and guide bubble are turned off
       if (!simState.voiceEnabled || !phrase) return;
 
       // Show animated speech bubble
@@ -2264,7 +2260,7 @@
 
       const note = document.getElementById('lab-note');
       if (egressGate && !earlierQueued) {
-        note.innerHTML = '<strong class="text-cyan">Egress-Aware Gate active:</strong> No earlier-step packet is queued on this egress port, so marking probability drops to <strong>0%</strong>—eliminating wasted throttling!';
+        note.innerHTML = '<strong class="text-cyan">Egress-Aware Gate active:</strong> No earlier-step packet is queued on this egress port, so the marking probability drops to <strong>0%</strong> and no flow is slowed for nothing.';
       } else if (egressGate && earlierQueued) {
         note.innerHTML = '<strong class="text-neonpink">Contention confirmed:</strong> An earlier-step packet is queued on this same egress port, so Symphony marks with <strong>' + (p * 100).toFixed(1) + '%</strong> probability.';
       } else {
@@ -2363,7 +2359,7 @@
           time: '27.925 ms',
           tag: 'PROFILE_F_VOQ',
           title: "VOQ Releases in Order After 12.4 µs Wait",
-          desc: "Flow 12's packet waited 12.4 µs in ToR 13's VOQ and was released in order when TAIL arrived (no gap). This was 1 of 83 path changes—Shared CE was still 0.14 ms faster overall in this run.",
+          desc: "Flow 12's packet waited 12.4 µs in ToR 13's VOQ and was released in order when TAIL arrived (no gap). This was 1 of 83 path changes, and Shared CE was still 0.14 ms faster overall in this run.",
           sepNote: "Zero Symphony-only reroutes, though aggregate CCT stayed within 0.14 ms in this seed.",
           pkt: { x: 438, y: 122, fill: '#00F5D4' },
           links: { r14: '#00F5D4' },
@@ -2398,7 +2394,7 @@
           time: 'Same ACK',
           tag: 'DCQCN_CNP',
           title: "H4 Sends CNP → DCQCN Slows Flow 1",
-          desc: "Receiver H4 observes CE=1 and returns a CNP to H0, slowing Flow 1 down so lagging ranks can catch up—this happens identically in both modes.",
+          desc: "Receiver H4 observes CE=1 and returns a CNP to H0, slowing Flow 1 down so lagging ranks can catch up. This happens the same way in both modes.",
           sepNote: "Identical DCQCN rate cut: separating feedback preserves Symphony's throttling.",
           pkt: { x: 260, y: 122, fill: '#9D4EDD' },
           links: { l15: '#9D4EDD', r15: '#9D4EDD' },
@@ -2420,7 +2416,7 @@
           time: '11.175 ms',
           tag: 'CW_PROV_CANDIDATES',
           title: "Flows 0, 28, 56 Stuck on Hotspot Spine 14",
-          desc: "Three flows on congested Spine 14 time out and try to escape—but because Spine 15 is also excluded, both spines are blocked and nobody moves.",
+          desc: "Three flows on congested Spine 14 time out and try to move, but because Spine 15 is also excluded, both spines are blocked and nobody moves.",
           sepNote: "Flows 0, 28, and 56 see Spine 15 available and can immediately escape the hotspot.",
           pkt: { x: 260, y: 55, fill: '#FFB703' },
           links: { l14: '#FFB703', r14: '#FFB703' },
