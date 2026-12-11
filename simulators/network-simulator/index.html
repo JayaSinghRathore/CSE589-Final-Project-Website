@@ -950,6 +950,18 @@
     .site-footer a { color: var(--neon); }
     input[type="range"] { accent-color: #10B981; }
     input[type="checkbox"] { accent-color: #10B981; }
+
+    /* Hover motion for boxes */
+    .card { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 18px 38px rgba(4,20,13,.14), 0 0 0 1px rgba(57,255,136,.35); }
+    @keyframes nsWave { 0%,100% { transform: translateY(-5px) scale(1.04) rotate(0deg); } 25% { transform: translateY(-8px) scale(1.05) rotate(-.5deg); } 75% { transform: translateY(-8px) scale(1.05) rotate(.5deg); } }
+    .outcome-card, .metric-cell, .view-tab, .nav-pill, .btn { transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease, background .2s ease; }
+    .outcome-card:hover, .metric-cell:hover { animation: nsWave 2.4s ease-in-out infinite; box-shadow: 0 16px 32px rgba(16,185,129,.22), 0 0 0 1px rgba(57,255,136,.45); position: relative; z-index: 2; }
+    .view-tab:hover, .nav-pill:hover { transform: translateY(-2px); }
+    .btn:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 8px 18px rgba(16,185,129,.25); }
+    .hero-compact { transition: transform .4s ease, box-shadow .4s ease; }
+    .hero-compact:hover { transform: translateY(-3px); box-shadow: 0 24px 50px rgba(4,20,13,.3), 0 0 0 1px rgba(57,255,136,.3); }
+    @media (prefers-reduced-motion: reduce) { .outcome-card:hover, .metric-cell:hover { animation: none; transform: translateY(-3px); } }
   </style>
 </head>
 <body>
@@ -1377,7 +1389,7 @@
           <div class="outcome-card">
             <h4 style="margin:0 0 0.35rem;font-size:0.92rem;">Joint Research &amp; ns-3 Codebase</h4>
             <p style="margin:0;">
-              CSE 589 team project building on Symphony and ConWeave. Project team: <strong>Jaya Singh</strong>, with contributors <strong>Owen Schillaci</strong> and <strong>Sayee Naresh Kumar</strong>.
+              CSE 589 team project building on Symphony and ConWeave.
             </p>
           </div>
         </div>

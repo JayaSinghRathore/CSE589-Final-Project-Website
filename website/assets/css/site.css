@@ -349,7 +349,7 @@ pre code { background: none; color: inherit; padding: 0; }
 /* Footer */
 .site-footer { background: var(--navy-950); color: #94A3B8; padding: 44px 0 28px; margin-top: 64px; font-size: .9rem; }
 .site-footer a { color: #C7D2FE; }
-.footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 28px; }
+.footer-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 28px; }
 @media (max-width: 760px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
 .site-footer h4 { color: #fff; font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; }
 .site-footer ul { list-style: none; padding: 0; margin: 0; }
@@ -506,3 +506,114 @@ h1 { letter-spacing: -.035em; }
 .dropdown a:hover { background: color-mix(in srgb, var(--c1) 9%, #fff); border-left-color: var(--c1); }
 .dropdown a:hover strong { color: color-mix(in srgb, var(--c1) 80%, #0F172A); }
 .nav-item.open > .nav-link { background: rgba(255,255,255,.12); }
+
+/* ==========================================================================
+   Professional background shades
+   ========================================================================== */
+body {
+  background:
+    radial-gradient(1100px 650px at 105% -10%, rgba(139, 92, 246, .14), transparent 60%),
+    radial-gradient(900px 600px at -10% 35%, rgba(14, 165, 233, .10), transparent 60%),
+    radial-gradient(1000px 650px at 110% 80%, rgba(20, 184, 166, .10), transparent 60%),
+    radial-gradient(800px 500px at -5% 95%, rgba(236, 72, 153, .07), transparent 60%),
+    linear-gradient(180deg, #F7F6FE 0%, #F3F5FD 38%, #F1F8FC 72%, #F2FBF8 100%);
+  background-attachment: fixed;
+}
+.section-tint { background: linear-gradient(135deg, rgba(238, 242, 255, .85) 0%, rgba(250, 245, 255, .85) 45%, rgba(240, 249, 255, .85) 100%); }
+.section-alt { background: rgba(255, 255, 255, .55); }
+
+/* ==========================================================================
+   Interactive boxes: lift, grow, gentle wave and a light sheen on hover
+   ========================================================================== */
+.card, .stat, .takeaway, .concept, .mode-card, .flow .node, .fig, .chart,
+.tldr, .means, .author-box, .callout, .table-wrap, .index-box {
+  position: relative;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease, border-color .35s ease;
+}
+.card, .stat, .takeaway, .concept, .mode-card, .flow .node, .author-box, .tldr { overflow: hidden; }
+.card::after, .stat::after, .takeaway::after, .concept::after, .mode-card::after,
+.flow .node::after, .author-box::after, .tldr::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .55) 45%, rgba(168, 85, 247, .10) 50%, transparent 65%);
+  transform: translateX(-130%); transition: transform .9s ease;
+}
+.card:hover::after, .stat:hover::after, .takeaway:hover::after, .concept:hover::after, .mode-card:hover::after,
+.flow .node:hover::after, .author-box:hover::after, .tldr:hover::after { transform: translateX(130%); }
+
+@keyframes boxWave {
+  0%   { transform: translateY(-6px) scale(1.03) rotate(0deg); }
+  25%  { transform: translateY(-9px) scale(1.035) rotate(-.35deg); }
+  50%  { transform: translateY(-7px) scale(1.03) rotate(0deg); }
+  75%  { transform: translateY(-9px) scale(1.035) rotate(.35deg); }
+  100% { transform: translateY(-6px) scale(1.03) rotate(0deg); }
+}
+@keyframes boxWaveSoft {
+  0%, 100% { transform: translateY(-4px) scale(1.012); }
+  50%      { transform: translateY(-6px) scale(1.016); }
+}
+.card:hover, .card:focus-within, .stat:hover, .takeaway:hover, .concept:hover, .mode-card:hover, .flow .node:hover, .author-box:hover {
+  animation: boxWave 2.4s ease-in-out infinite;
+  box-shadow: 0 22px 44px rgba(79, 70, 229, .18), 0 6px 14px rgba(15, 23, 42, .08);
+  z-index: 2;
+}
+.card[class*="accent-"]:hover { box-shadow: 0 22px 44px color-mix(in srgb, var(--acc) 30%, transparent), 0 6px 14px rgba(15, 23, 42, .08); }
+.fig:hover, .chart:hover, .tldr:hover, .means:hover, .callout:hover, .table-wrap:hover, .index-box:hover {
+  animation: boxWaveSoft 2.8s ease-in-out infinite;
+  box-shadow: 0 18px 36px rgba(79, 70, 229, .14), 0 4px 10px rgba(15, 23, 42, .06);
+  z-index: 2;
+}
+.hero .stat:hover { box-shadow: 0 18px 40px rgba(0, 0, 0, .28), 0 0 0 1px rgba(255, 255, 255, .35) inset; }
+.btn:hover { transform: translateY(-2px) scale(1.03); }
+.tab-btn { transition: transform .2s ease, background .2s ease, box-shadow .2s ease; }
+.tab-btn:hover { transform: translateY(-2px); }
+.dropdown a { transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+.dropdown a:hover { transform: translateX(4px); }
+.dropdown a:hover .dd-ic { transform: rotate(-6deg) scale(1.08); }
+.dd-ic { transition: transform .25s ease; }
+tbody tr { transition: background .2s ease; }
+.fig img { transition: transform .5s ease; }
+.fig:hover img { transform: scale(1.015); }
+@media (prefers-reduced-motion: reduce) {
+  .card:hover, .stat:hover, .takeaway:hover, .concept:hover, .mode-card:hover, .flow .node:hover, .author-box:hover,
+  .fig:hover, .chart:hover, .tldr:hover, .means:hover, .callout:hover, .table-wrap:hover, .index-box:hover { animation: none; transform: translateY(-3px); }
+  .card::after, .stat::after, .takeaway::after, .concept::after, .mode-card::after, .flow .node::after, .author-box::after, .tldr::after { display: none; }
+}
+
+/* ==========================================================================
+   Blog index box
+   ========================================================================== */
+.toc.index-box {
+  background: #fff; border: 1px solid #E0E7FF; border-radius: 18px; padding: 0 0 12px;
+  box-shadow: 0 10px 28px rgba(79, 70, 229, .10); overflow: hidden; font-size: .9rem;
+  max-height: calc(100vh - var(--header-h) - 48px); overflow-y: auto;
+}
+.index-head {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px; color: #fff;
+  background: linear-gradient(120deg, #4F46E5, #9333EA 55%, #0EA5E9);
+  font-family: var(--label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .78rem;
+}
+.index-head .ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.2); font-size: .85rem; }
+.index-box ol { list-style: none; margin: 10px 0 0; padding: 0 10px; counter-reset: idx; }
+.index-box li { counter-increment: idx; }
+.index-box li a {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border-left: 0;
+  color: var(--text-2); transition: background .2s ease, color .2s ease, transform .2s ease;
+}
+.index-box li a::before {
+  content: counter(idx, decimal-leading-zero); flex: 0 0 auto; width: 28px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center; font: 700 .72rem var(--mono); color: #6D28D9; background: #F5F3FF;
+}
+.index-box li.pre a::before { content: "★"; color: #B45309; background: #FFFBEB; }
+.index-box li.post a::before { content: "↗"; color: #0369A1; background: #F0F9FF; }
+.index-box li a:hover { background: linear-gradient(90deg, #EEF2FF, #FAF5FF); color: #4338CA; transform: translateX(3px); text-decoration: none; }
+.index-box li a.active { background: linear-gradient(90deg, #4F46E5, #9333EA); color: #fff; }
+.index-box li a.active::before { background: rgba(255,255,255,.22); color: #fff; }
+.index-foot { margin: 10px 18px 0; padding-top: 10px; border-top: 1px dashed #E0E7FF; font-size: .78rem; color: var(--muted); display: flex; justify-content: space-between; }
+.index-progress { height: 4px; border-radius: 4px; background: #EEF2FF; margin: 8px 18px 0; overflow: hidden; }
+.index-progress i { display: block; height: 100%; width: 0; background: var(--accent-gradient); transition: width .15s linear; }
+@media (max-width: 960px) {
+  .toc.index-box { display: block; position: static; max-height: none; margin-bottom: 8px; }
+}
+.toc.index-box { position: sticky; top: calc(var(--header-h) + 24px); }
+.index-box li.pre, .index-box li.post { counter-increment: none; }
+@media (max-width: 960px) { .toc.index-box { position: static; } }
