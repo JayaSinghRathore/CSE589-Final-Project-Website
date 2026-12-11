@@ -617,3 +617,43 @@ tbody tr { transition: background .2s ease; }
 .toc.index-box { position: sticky; top: calc(var(--header-h) + 24px); }
 .index-box li.pre, .index-box li.post { counter-increment: none; }
 @media (max-width: 960px) { .toc.index-box { position: static; } }
+
+/* ==========================================================================
+   Violet page shades (replaces the pale sky tint) + vibrant HTML charts
+   ========================================================================== */
+:root { --bg: #F6F2FF; }
+body {
+  background:
+    radial-gradient(1100px 650px at 105% -10%, rgba(124, 58, 237, .18), transparent 60%),
+    radial-gradient(900px 600px at -10% 30%, rgba(192, 132, 252, .16), transparent 60%),
+    radial-gradient(1000px 650px at 110% 78%, rgba(219, 39, 119, .08), transparent 60%),
+    radial-gradient(900px 600px at -8% 96%, rgba(16, 185, 129, .08), transparent 60%),
+    linear-gradient(180deg, #F7F3FF 0%, #F3EDFF 40%, #F6F0FF 72%, #F8F3FD 100%);
+  background-attachment: fixed;
+}
+.section-tint { background: linear-gradient(135deg, rgba(237, 233, 254, .9) 0%, rgba(245, 237, 255, .9) 50%, rgba(252, 237, 247, .85) 100%); border-color: #E4DAFE; }
+.section-alt { background: rgba(255, 255, 255, .5); }
+.tldr { background: linear-gradient(135deg, #EDE9FE, #F5EDFF 60%, #FCE7F3); border-color: #DDD6FE; }
+.means { background: linear-gradient(90deg, #F5F3FF, #FAF5FF); border-color: #E9D5FF; }
+.callout-info { background: linear-gradient(90deg, #F5F3FF, #FAF5FF); border-color: #DDD6FE; color: #4C1D95; }
+.dropdown a:hover { background: color-mix(in srgb, var(--c1) 10%, #fff); }
+.tab-list, .index-box, .card, .chart, .fig, .table-wrap { border-color: #E9E3FD; }
+th { background: #F5F3FF; color: #4C1D95; }
+tbody tr:hover td { background: #FAF7FF; }
+
+.bar { background: linear-gradient(90deg, #7C3AED, #A855F7); box-shadow: 0 2px 6px rgba(124, 58, 237, .25); }
+.bar.hl { background: linear-gradient(90deg, #059669, #10B981); box-shadow: 0 2px 8px rgba(16, 185, 129, .35); }
+.bar.neg-bar { background: linear-gradient(270deg, #D97706, #F59E0B); box-shadow: 0 2px 6px rgba(245, 158, 11, .3); }
+.bar-row:hover .bar { filter: brightness(1.08) saturate(1.1); }
+.bar-row { border-radius: 8px; transition: background .2s; padding-left: 6px; padding-right: 6px; }
+.bar-row:hover { background: #F5F3FF; }
+.pos { color: #6D28D9; }
+.neg { color: #B45309; }
+.chart { border-top: 4px solid transparent; border-image: linear-gradient(90deg, #6D28D9, #DB2777, #10B981) 1; border-top-width: 4px; }
+.chart { border-image: none; border-top: 4px solid #7C3AED; }
+.mode-sep { background: linear-gradient(135deg, #ECFDF5, #F0FDF4 60%, #F5F3FF); border-color: #A7F3D0; }
+.mode-shared { background: linear-gradient(135deg, #FDF2F8, #FCE7F3 60%, #F5F3FF); border-color: #FBCFE8; }
+.tag-teal { background: #D1FAE5; color: #047857; }
+.tag-sky { background: #EDE9FE; color: #6D28D9; }
+:root { --sky-50: #F5F3FF; }
+.index-box li.post a::before { color: #047857; background: #ECFDF5; }

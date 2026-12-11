@@ -81,7 +81,7 @@
         <p>This is not just a theory. We replayed four runs (512 KiB chunks, seed 1) with detailed logging that records <em>why</em> each CE bit was set. With shared CE, Symphony-only marks caused most of the NOTIFYs in every scenario: 225 of 248 in the clean run, and 430 of 687 with a hotspot and a slow rank.</p>
         <figure class="fig">
           <img src="../assets/figures/notify-by-cause.png" alt="Stacked bars of NOTIFY counts by cause for shared and separated feedback in four scenarios" loading="lazy">
-          <figcaption><strong>Figure 1 · Where NOTIFYs come from.</strong> ConWeave + original Symphony, 512 KiB, seed 1. Orange NOTIFYs were triggered only by a Symphony mark. Under separated feedback they disappear.</figcaption>
+          <figcaption><strong>Figure 1 · Where NOTIFYs come from.</strong> ConWeave + original Symphony, 512 KiB, seed 1. Pink NOTIFYs were triggered only by a Symphony mark. Under separated feedback they disappear.</figcaption>
         </figure>
 
         <h2 id="idea" class="num">Our idea: separate the feedback</h2>
@@ -115,7 +115,7 @@ PROFILE_F_QUEUE_ONLY_NOTIFY 1</code></pre>
         <p>ConWeave with Symphony finished faster than ECMP + DCQCN in <strong>all 160 matched pairs</strong>, at every chunk size and scenario, with median gains of 21–28%. Against ECMP + Symphony it also won 160 of 160.</p>
         <figure class="fig">
           <img src="../assets/figures/overall-cct.png" alt="Median CCT by chunk size for ECMP + DCQCN, ConWeave, ConWeave + original Symphony and ConWeave + egress-aware local alpha" loading="lazy">
-          <figcaption><strong>Figure 2 · Median CCT across chunk sizes.</strong> ECMP (blue) is clearly slowest. The ConWeave designs are close together.</figcaption>
+          <figcaption><strong>Figure 2 · Median CCT across chunk sizes.</strong> ECMP (violet) is clearly slowest. The ConWeave designs are close together.</figcaption>
         </figure>
         <div class="means"><strong>What this means:</strong> most of this gain comes from ConWeave's adaptive routing itself. Adding original Symphony on top of ConWeave did <em>not</em> beat ConWeave alone (58 of 160 wins).</div>
 
@@ -197,8 +197,6 @@ CW_PROV_NOTIFY time_ns=11119975 switch=13 path=520 data_uid=14135 notify_uid=145
         <p>This post is based on our CSE 589 team project at the University of Michigan.</p>
 
         <p class="mt-3"><strong>Thanks for reading!</strong> All the code, data and figures behind this post are on <a href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website" target="_blank" rel="noopener">GitHub</a>.</p>
-          <div><strong>Jaya Singh</strong> is a student at the University of Michigan and built this website, the blog and both interactive simulators for the CSE 589 final project.</div>
-        </div>
       </article>
     </div>
   </section>
