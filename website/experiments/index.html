@@ -134,6 +134,7 @@
             <tr><td><strong>Local α · separated</strong><br><span class="small muted mono">conweave-symphony-egress-alpha-separated</span></td><td>ConWeave</td><td>Egress-aware</td><td>Same egress</td><td>Queue cause only</td><td class="mono small">LB 9 · SYM 3 · EGRESS_ALPHA 1 · QUEUE_ONLY 1</td></tr>
           </tbody>
         </table></div>
+        <p class="mt-2"><a class="btn btn-outline" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/experiments" target="_blank" rel="noopener">Experiment guide and run commands on GitHub ↗</a></p>
         <p class="small muted mt-2">Flag names: <code>LB_MODE</code>, <code>SYMPHONY_MODE</code>, <code>SYMPHONY_EGRESS_ALPHA</code>, <code>PROFILE_F_QUEUE_ONLY_NOTIFY</code>. All treatments use <code>SYMPHONY_ADAPTIVE_ALPHA 1</code> and <code>SYMPHONY_GAIN 0.01</code> where Symphony is on. Source: <code>results/submission/profile-f-1us/effective-configs.json</code>.</p>
         <div class="callout callout-info"><strong>What "separated" changes:</strong> DCQCN still reacts to CE from either cause. Only ConWeave's NOTIFY needs a queue cause; a packet marked for both reasons still qualifies. ConWeave checks CE at the destination ToR's ingress.</div>
       </div>

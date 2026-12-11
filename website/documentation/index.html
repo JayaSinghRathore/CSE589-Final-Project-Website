@@ -31,16 +31,23 @@
 
       <div class="tab-panel" role="tabpanel" id="code" aria-labelledby="t-code">
         <div class="grid grid-3">
-          <a class="card card-link accent-sky" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website" target="_blank" rel="noopener"><div class="card-icon ic-sky">◧</div><h3>Project repository</h3><p>One repository for the whole project: this website, both simulators, the scripts that turn ns-3 results into the site's charts, and Owen's ns-3 code linked in the <code>ns3/</code> folder.</p><span class="more">JayaSinghRathore/CSE589-Final-Project-Website ↗</span></a>
-          <a class="card card-link accent-indigo" href="https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup" target="_blank" rel="noopener"><div class="card-icon ic-indigo">{ }</div><h3>ns-3 code and results</h3><p>The ns-3.19 simulator with ConWeave, DCQCN and Symphony, the Profile F runner, and the measured results in <code>results/submission/</code>. Linked into the project repository as <code>ns3/</code>.</p><span class="more">OwenSchillaci/Conweave-Symphony ↗</span></a>
-          <a class="card card-link accent-pink" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/tools" target="_blank" rel="noopener"><div class="card-icon ic-rose">↻</div><h3>Data and figure scripts</h3><p><code>tools/regenerate.sh</code> rebuilds every chart, data file and switch-log trace on this site from the saved ns-3 results. No simulation is run.</p><span class="more">tools/ ↗</span></a>
+          <a class="card card-link accent-sky" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website" target="_blank" rel="noopener"><div class="card-icon ic-sky">◧</div><h3>Project repository</h3><p>Everything in one place, organised by part of the project. Start here: the README maps each folder to a page on this site.</p><span class="more">CSE589-Final-Project-Website ↗</span></a>
+          <a class="card card-link accent-pink" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/simulators" target="_blank" rel="noopener"><div class="card-icon ic-rose">▶</div><h3>Simulator source</h3><p>Source for the game simulator (with the ns-3 switch-log replay) and the network simulator.</p><span class="more">simulators/ ↗</span></a>
+          <a class="card card-link accent-indigo" href="https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup" target="_blank" rel="noopener"><div class="card-icon ic-indigo">{ }</div><h3>ns-3 code and raw results</h3><p>Owen Schillaci's ns-3.19 simulator with ConWeave, DCQCN and Symphony, the runners, and all saved runs. Linked in the project repository as <code>ns3/</code>.</p><span class="more">OwenSchillaci/Conweave-Symphony ↗</span></a>
+          <a class="card card-link accent-teal" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/experiments" target="_blank" rel="noopener"><div class="card-icon ic-teal">⚙</div><h3>Experiment guide</h3><p>Profile F setup, the ten treatments with their runner names, and the commands to run them.</p><span class="more">experiments/ ↗</span></a>
+          <a class="card card-link accent-amber" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/results" target="_blank" rel="noopener"><div class="card-icon ic-amber">▦</div><h3>Results data and figures</h3><p>CSV tables of median CCT, paired comparisons and mechanism counters, plus every figure on this site.</p><span class="more">results/ ↗</span></a>
+          <a class="card card-link accent-violet" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/tools" target="_blank" rel="noopener"><div class="card-icon ic-indigo">↻</div><h3>Tools</h3><p>Scripts that rebuild the data, figures and switch-log trace from the ns-3 results, and assemble the website.</p><span class="more">tools/ ↗</span></a>
         </div>
         <h3 class="mt-3">Project repository layout</h3>
         <div class="table-wrap"><table><tbody>
-          <tr><td class="mono small">website/</td><td>This site: pages, blog, both simulators, data files, figures (published with GitHub Pages)</td></tr>
-          <tr><td class="mono small">ns3/</td><td>Owen's ns-3 code and results, linked as a Git submodule (branch <code>submission-cleanup</code>)</td></tr>
-          <tr><td class="mono small">tools/</td><td>Scripts that rebuild the site's data, figures and switch-log trace from <code>ns3/results/submission/</code></td></tr>
-          <tr><td class="mono small">docs/</td><td>Data provenance: where every number on the site comes from</td></tr>
+          <tr><td class="mono small">website/</td><td>Site pages: home, blog, experiments, results, documentation</td></tr>
+          <tr><td class="mono small">simulators/game-simulator/</td><td>Game simulator and its ns-3 switch trace</td></tr>
+          <tr><td class="mono small">simulators/network-simulator/</td><td>Network simulator</td></tr>
+          <tr><td class="mono small">experiments/</td><td>Setup, treatments and run commands</td></tr>
+          <tr><td class="mono small">results/data/ · results/figures/</td><td>CSV summaries and figures</td></tr>
+          <tr><td class="mono small">tools/</td><td>Rebuild data and figures; assemble the site</td></tr>
+          <tr><td class="mono small">ns3/</td><td>Owen's ns-3 code and results (Git submodule)</td></tr>
+          <tr><td class="mono small">docs/</td><td>Data provenance</td></tr>
         </tbody></table></div>
         <h3 class="mt-3">Where things are in the ns-3 code</h3>
         <div class="table-wrap"><table><tbody>

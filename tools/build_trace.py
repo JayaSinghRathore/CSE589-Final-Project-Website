@@ -1,4 +1,4 @@
-"""Build website/simulator/trace-data.js from the ns-3 feedback-provenance replays.
+"""Build simulators/game-simulator/trace-data.js from the ns-3 feedback-provenance replays.
 
 Keeps CE marks, CE arrivals, NOTIFYs, path exclusions, blocked decisions and path changes
 for the eight 512 KiB seed-1 replays, encoded compactly for the game's Switch Log Console.

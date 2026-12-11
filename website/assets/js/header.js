@@ -74,7 +74,7 @@
       '<div class="footer-grid footer-simple">' +
         '<div><h4>Symphony × ConWeave</h4><p>Separating synchronization and congestion feedback in datacenter networks. CSE 589 final project, University of Michigan. Website by Jaya Singh.</p></div>' +
         '<div><h4>Project contributors</h4><p>Owen Schillaci<br>Sayee Naresh Kumar</p></div>' +
-        '<div><h4>Source code</h4><p><a href="' + CODE + '" target="_blank" rel="noopener">ns-3 codebase ↗</a><br><a href="' + SITE + '" target="_blank" rel="noopener">Website source ↗</a></p></div>' +
+        '<div><h4>Code &amp; data</h4><p><a href="' + CODE + '" target="_blank" rel="noopener">ns-3 codebase ↗</a><br><a href="' + SITE + '" target="_blank" rel="noopener">Project repository ↗</a></p></div>' +
       '</div>' +
       '<div class="footer-bottom"><span>© 2026 Jaya Singh</span><span>Measured numbers come from the ns-3 results; the browser simulators are teaching tools.</span></div>' +
     '</div></footer>';

@@ -2,11 +2,11 @@
 
 Computes median and quartile CCT, mechanism-counter medians, and seed-paired gains
 (median, wins, 95% percentile bootstrap interval, 10,000 resamples) for the Results page.
-Usage: python3 tools/build_results.py <profile-f-1us dir> <output .js>
+Usage: python3 tools/build_results.py <profile-f-1us dir> <output .js> [csv output dir]
 """
 import csv,json,collections,sys
 import numpy as np
-src=sys.argv[1]; out=sys.argv[2]
+src=sys.argv[1]; out=sys.argv[2]; csvdir=sys.argv[3] if len(sys.argv)>3 else None
 rows=list(csv.DictReader(open(src+'/runs.csv')))
 mech={ (r['chunk'],r['scenario'],r['treatment'],r['seed']):r for r in csv.DictReader(open(src+'/mechanism-metrics.csv'))}
 CH=['524288','1048576','2097152','4194304']; SC=['clean','hotspot','skew','both']
@@ -42,3 +42,23 @@ def tot(a,b): return sum(pair[f'{a}|{b}|{ch}|{sc}'][1] for ch in CH for sc in SC
 for a,b in comps: 
   meds=[pair[f'{a}|{b}|{ch}|{sc}'][0] for ch in CH for sc in SC]
   print(f'{a} vs {b}: wins {tot(a,b)}/160 median range {min(meds)}..{max(meds)}')
+
+# Human-readable CSV tables
+if csvdir:
+  import os
+  os.makedirs(csvdir,exist_ok=True)
+  CHL={'524288':'512KiB','1048576':'1MiB','2097152':'2MiB','4194304':'4MiB'}
+  with open(os.path.join(csvdir,'median-cct.csv'),'w',newline='') as f:
+    w=csv.writer(f); w.writerow(['chunk','scenario','treatment','median_cct_ms','q1_cct_ms','q3_cct_ms','seeds'])
+    for ch in CH:
+      for sc in SC:
+        for t in T: w.writerow([CHL[ch],sc,t]+cct[ch][sc][t]+[10])
+  with open(os.path.join(csvdir,'paired-comparisons.csv'),'w',newline='') as f:
+    w=csv.writer(f); w.writerow(['variant','reference','chunk','scenario','median_gain_pct','wins','pairs','ci95_low_pct','ci95_high_pct'])
+    for k,v in pair.items():
+      a,b,ch,sc=k.split('|'); w.writerow([a,b,CHL[ch],sc]+v)
+  with open(os.path.join(csvdir,'mechanism-counters.csv'),'w',newline='') as f:
+    w=csv.writer(f); w.writerow(['chunk','scenario','treatment']+keys)
+    for ch in CH:
+      for sc in SC:
+        for t in T: w.writerow([CHL[ch],sc,t]+[ctr[ch][sc][t][k] for k in keys])
