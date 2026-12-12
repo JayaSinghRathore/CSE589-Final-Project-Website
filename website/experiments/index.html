@@ -30,7 +30,6 @@
         <button class="tab-btn" role="tab" id="t-method" aria-controls="method">Measurement</button>
       </div>
 
-      <!-- Topology -->
       <div class="tab-panel" role="tabpanel" id="topology" aria-labelledby="t-topology">
         <div class="grid grid-2" style="align-items:start">
           <div class="card topo">
@@ -74,7 +73,6 @@
         </div>
       </div>
 
-      <!-- Workload -->
       <div class="tab-panel" role="tabpanel" id="workload" aria-labelledby="t-workload" hidden>
         <div class="grid grid-2" style="align-items:start">
           <div>
@@ -104,7 +102,6 @@
         </div>
       </div>
 
-      <!-- Scenarios -->
       <div class="tab-panel" role="tabpanel" id="scenarios" aria-labelledby="t-scenarios" hidden>
         <h2>Four scenarios</h2>
         <div class="grid grid-2">
@@ -115,7 +112,6 @@
         </div>
       </div>
 
-      <!-- Treatments -->
       <div class="tab-panel" role="tabpanel" id="treatments" aria-labelledby="t-treatments" hidden>
         <h2>Ten treatments</h2>
         <p>Every treatment uses DCQCN (<code>CC_MODE 1</code>), the same workload, and the same DCQCN settings. Only the routing and marking flags change.</p>
@@ -139,7 +135,6 @@
         <div class="callout callout-info"><strong>What "separated" changes:</strong> DCQCN still reacts to CE from either cause. Only ConWeave's NOTIFY needs a queue cause; a packet marked for both reasons still qualifies. ConWeave checks CE at the destination ToR's ingress.</div>
       </div>
 
-      <!-- Method -->
       <div class="tab-panel" role="tabpanel" id="method" aria-labelledby="t-method" hidden>
         <div class="grid grid-2" style="align-items:start">
           <div>
