@@ -35,7 +35,7 @@ for a,b in comps:
       g=np.array([100*(1-x[k]/y[k]) for k in s])
       bs=np.median(rng.choice(g,(10000,len(g)),replace=True),axis=1)
       pair[f'{a}|{b}|{ch}|{sc}']=[round(float(np.median(g)),2),int((g>0).sum()),len(g),round(float(np.percentile(bs,2.5)),2),round(float(np.percentile(bs,97.5)),2)]
-res={'source':'OwenSchillaci/Conweave-Symphony (submission-cleanup) results/submission/profile-f-1us: 1,600 runs, 10 treatments, seeds 1-10, DCQCN alpha interval 1 us','cct':cct,'counters':ctr,'paired':pair}
+res={'source':'OwenSchillaci/Conweave-Symphony (main) results/submission/profile-f-1us: 1,600 runs, 10 treatments, seeds 1-10, DCQCN alpha interval 1 us','cct':cct,'counters':ctr,'paired':pair}
 open(out,'w').write('// Generated from the canonical 1 us Profile F matrix. Do not edit by hand.\nwindow.PROJECT_RESULTS = '+json.dumps(res,separators=(',',':'))+';\n')
 # summary prints
 def tot(a,b): return sum(pair[f'{a}|{b}|{ch}|{sc}'][1] for ch in CH for sc in SC)

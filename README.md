@@ -16,7 +16,7 @@ Website, blog post and simulators by **Jaya Singh**. Project contributors: **Owe
 | [`experiments/`](experiments/) | Profile F setup, the ten treatments and how to run them with the ns-3 code | Research → Experiment design |
 | [`results/`](results/) | Readable data tables (median CCT, paired comparisons, counters) and figures | Results |
 | [`tools/`](tools/) | Scripts that rebuild the data, figures and trace from the ns-3 results, and assemble the site | Docs → Code |
-| [`ns3/`](https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup) | Owen Schillaci's ns-3 simulator and measured results (Git submodule) | Docs → Code |
+| [`ns3/`](https://github.com/OwenSchillaci/Conweave-Symphony/tree/main) | Owen Schillaci's ns-3 simulator and measured results (Git submodule) | Docs → Code |
 | [`docs/`](docs/) | Data provenance: where every number on the website comes from | — |
 
 ```

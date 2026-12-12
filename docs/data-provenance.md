@@ -1,7 +1,7 @@
 # Data provenance
 
 Every measured number on the website comes from the saved ns-3 results in
-`ns3/results/submission/` ([OwenSchillaci/Conweave-Symphony](https://github.com/OwenSchillaci/Conweave-Symphony), branch `submission-cleanup`).
+`ns3/results/submission/` ([OwenSchillaci/Conweave-Symphony](https://github.com/OwenSchillaci/Conweave-Symphony), branch `main`).
 These are the canonical datasets for the project report, with DCQCN's α updated every 1 µs.
 
 | Website element | Source in `ns3/results/submission/` | Built by |

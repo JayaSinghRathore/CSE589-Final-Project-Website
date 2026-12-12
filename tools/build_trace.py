@@ -8,7 +8,7 @@ import gzip,json,sys,os
 base=sys.argv[1]; out=sys.argv[2]
 TYPES=['ECN_PROV_MARK','CW_PROV_RX','CW_PROV_NOTIFY','CW_PROV_EXCLUDE','CW_PROV_CANDIDATES','CW_PROV_PATH']
 FIELDS={}
-res={'types':TYPES,'source':'OwenSchillaci/Conweave-Symphony@submission-cleanup results/submission/profile-f-feedback-1us (512 KiB, seed 1, DCQCN alpha interval 1 us)','runs':{}}
+res={'types':TYPES,'source':'OwenSchillaci/Conweave-Symphony@main results/submission/profile-f-feedback-1us (512 KiB, seed 1, DCQCN alpha interval 1 us)','runs':{}}
 for sc in ['clean','hotspot','skew','both']:
   for tr in ['conweave-symphony','conweave-symphony-separated']:
     d=f'{base}/{sc}/{tr}/'

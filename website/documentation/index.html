@@ -33,7 +33,7 @@
         <div class="grid grid-3">
           <a class="card card-link accent-sky" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website" target="_blank" rel="noopener"><div class="card-icon ic-sky">◧</div><h3>Project repository</h3><p>Everything in one place, organised by part of the project. Start here: the README maps each folder to a page on this site.</p><span class="more">CSE589-Final-Project-Website ↗</span></a>
           <a class="card card-link accent-pink" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/simulators" target="_blank" rel="noopener"><div class="card-icon ic-rose">▶</div><h3>Simulator source</h3><p>Source for the game simulator (with the ns-3 switch-log replay) and the network simulator.</p><span class="more">simulators/ ↗</span></a>
-          <a class="card card-link accent-indigo" href="https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup" target="_blank" rel="noopener"><div class="card-icon ic-indigo">{ }</div><h3>ns-3 code and raw results</h3><p>Owen Schillaci's ns-3.19 simulator with ConWeave, DCQCN and Symphony, the runners, and all saved runs. Linked in the project repository as <code>ns3/</code>.</p><span class="more">OwenSchillaci/Conweave-Symphony ↗</span></a>
+          <a class="card card-link accent-indigo" href="https://github.com/OwenSchillaci/Conweave-Symphony/tree/main" target="_blank" rel="noopener"><div class="card-icon ic-indigo">{ }</div><h3>ns-3 code and raw results</h3><p>Owen Schillaci's ns-3.19 simulator with ConWeave, DCQCN and Symphony, the runners, and all saved runs. Linked in the project repository as <code>ns3/</code>.</p><span class="more">OwenSchillaci/Conweave-Symphony ↗</span></a>
           <a class="card card-link accent-teal" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/experiments" target="_blank" rel="noopener"><div class="card-icon ic-teal">⚙</div><h3>Experiment guide</h3><p>Profile F setup, the ten treatments with their runner names, and the commands to run them.</p><span class="more">experiments/ ↗</span></a>
           <a class="card card-link accent-amber" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/results" target="_blank" rel="noopener"><div class="card-icon ic-amber">▦</div><h3>Results data and figures</h3><p>CSV tables of median CCT, paired comparisons and mechanism counters, plus every figure on this site.</p><span class="more">results/ ↗</span></a>
           <a class="card card-link accent-violet" href="https://github.com/JayaSinghRathore/CSE589-Final-Project-Website/tree/main/tools" target="_blank" rel="noopener"><div class="card-icon ic-indigo">↻</div><h3>Tools</h3><p>Scripts that rebuild the data, figures and switch-log trace from the ns-3 results, and assemble the website.</p><span class="more">tools/ ↗</span></a>
@@ -56,8 +56,8 @@
           <tr><td class="mono small">ns3/src/point-to-point/model/conweave-voq.cc</td><td>Destination-ToR reordering queues (VOQ)</td></tr>
           <tr><td class="mono small">ns3/src/point-to-point/model/rdma-hw.cc</td><td>DCQCN at the NIC, CNP handling</td></tr>
           <tr><td class="mono small">ns3/analysis/run_profile_f.py</td><td>Profile F runner and validator</td></tr>
-          <tr><td class="mono small">ns3/results/submission/</td><td>Canonical 1 µs datasets used in the report (branch <code>submission-cleanup</code>)</td></tr>
-          <tr><td class="mono small">ns3/docs/reproduction.md</td><td>Build, run and figure commands, plus the verification record</td></tr>
+          <tr><td class="mono small">ns3/results/submission/</td><td>Canonical 1 µs datasets used in the report (branch <code>main</code>)</td></tr>
+          <tr><td class="mono small">ns3/docs/reproduction.md</td><td>Build, run and figure commands</td></tr>
           <tr><td class="mono small">ns3/scripts/</td><td>reproduce_profile_f.sh, reproduce_figure4.sh, reproduce_egress.sh, generate_figures.sh</td></tr>
         </tbody></table></div>
       </div>
@@ -81,7 +81,7 @@
       </div>
 
       <div class="tab-panel" role="tabpanel" id="reproduce" aria-labelledby="t-reproduce" hidden>
-        <div class="callout callout-info mt-0">Use the <code>submission-cleanup</code> branch. Commands are from <code>docs/reproduction.md</code>; run them from the repository root after building the Docker image described in the README.</div>
+        <div class="callout callout-info mt-0">Use the <code>main</code> branch (Owen merged the submission work into it). Commands are from <code>docs/reproduction.md</code>; run them from the repository root after building the Docker image described in the README.</div>
         <h3>1 · Smoke test</h3>
 <pre><code>./scripts/smoke_test.sh</code></pre>
         <h3>2 · Full Profile F matrix (about 2 h 54 min, ~13 GiB)</h3>
@@ -89,8 +89,8 @@
 # one 40-case batch only:
 ./scripts/reproduce_profile_f.sh mix/output/profile-f-pilot pilot</code></pre>
         <h3>3 · Figure 4 and the egress gate</h3>
-<pre><code>./scripts/reproduce_figure4.sh          # DCQCN and adaptive Symphony
-./scripts/reproduce_egress.sh figure4   # egress-gated Symphony</code></pre>
+<pre><code>./scripts/reproduce_figure4.sh          # DCQCN and adaptive Symphony, about 80 min
+./scripts/reproduce_egress.sh figure4   # egress-gated Symphony, about 44 min</code></pre>
         <h3>4 · Feedback provenance replay</h3>
 <pre><code>python3 -m analysis.run_profile_f --build build --output mix/output/feedback-replay \
   --chunk 524288 --seed 1 --dcqcn-alpha-interval-us 1 --scenarios clean hotspot skew both \
@@ -100,6 +100,7 @@
 <pre><code>bash scripts/generate_figures.sh
 ./scripts/run_tests.sh
 cd results/submission &amp;&amp; sha256sum --check checksums.sha256</code></pre>
+        <p class="small muted mt-2">The C++ test suite only runs if the Docker image is built with <code>--build-arg ENABLE_TESTS=1</code>. Otherwise <code>run_tests.sh</code> runs just the Python checks.</p>
       </div>
 
       <div class="tab-panel" role="tabpanel" id="papers" aria-labelledby="t-papers" hidden>

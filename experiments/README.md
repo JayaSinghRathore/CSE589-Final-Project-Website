@@ -1,6 +1,6 @@
 # Experiments
 
-The experiments run on Owen Schillaci's ns-3 simulator, linked in this repository as [`../ns3`](https://github.com/OwenSchillaci/Conweave-Symphony/tree/submission-cleanup) (branch `submission-cleanup`).
+The experiments run on Owen Schillaci's ns-3 simulator, linked in this repository as [`../ns3`](https://github.com/OwenSchillaci/Conweave-Symphony/tree/main) (branch `main`).
 
 ## Profile F setup
 
