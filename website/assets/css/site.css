@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Symphony × ConWeave — CSE 589 project website
-   Design system: deep navy chrome, indigo/sky brand gradient, white surfaces.
-   ========================================================================== */
+/* CSE 589 project website styles */
 
 :root {
   --navy-950: #070F2B;
@@ -70,7 +67,7 @@ p { margin: 0 0 1em; }
 .skip-link:focus { left: 8px; }
 :focus-visible { outline: 3px solid var(--sky-500); outline-offset: 2px; border-radius: 6px; }
 
-/* ----------------------------- Header & nav ----------------------------- */
+/* header & nav */
 .site-header {
   position: sticky; top: 0; z-index: 50;
   background: rgba(7, 15, 43, .96);
@@ -129,7 +126,7 @@ p { margin: 0 0 1em; }
   .nav-cta { margin: 8px 0 0; justify-content: center; }
 }
 
-/* ------------------------------- Layout -------------------------------- */
+/* layout */
 .container { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
 main { display: block; }
 .section { padding: 56px 0; }
@@ -149,7 +146,7 @@ main { display: block; }
 .section-head { max-width: 780px; margin-bottom: 28px; }
 .section-head p { color: var(--text-2); }
 
-/* -------------------------------- Hero --------------------------------- */
+/* hero */
 .hero {
   position: relative; overflow: hidden; color: #fff;
   background: var(--brand-gradient);
@@ -173,7 +170,7 @@ main { display: block; }
 .breadcrumb { font-size: .85rem; color: #C7D2FE; margin-bottom: 10px; }
 .breadcrumb a { color: #fff; }
 
-/* ------------------------------- Buttons ------------------------------- */
+/* buttons */
 .btn {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 11px 18px; border-radius: 11px; border: 1px solid transparent;
@@ -188,7 +185,7 @@ main { display: block; }
 .btn-outline { background: #fff; color: var(--indigo-700); border-color: #C7D2FE; }
 .btn-outline:hover { background: var(--indigo-50); }
 
-/* -------------------------------- Cards -------------------------------- */
+/* cards */
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 24px; box-shadow: var(--shadow-sm);
@@ -240,7 +237,7 @@ main { display: block; }
 .callout-warn { background: var(--amber-50); border-color: #FDE68A; color: #92400E; }
 .callout-ok { background: var(--teal-50); border-color: #99F6E4; color: #115E59; }
 
-/* -------------------------------- Tabs --------------------------------- */
+/* tabs */
 .tabs { margin-top: 8px; }
 .tab-list {
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin;
@@ -366,9 +363,7 @@ pre code { background: none; color: inherit; padding: 0; }
 .mt-0 { margin-top: 0; } .mb-0 { margin-bottom: 0; }
 .mt-2 { margin-top: 20px; } .mt-3 { margin-top: 32px; }
 
-/* ==========================================================================
-   Vibrant layer — richer colour while staying professional
-   ========================================================================== */
+/* extra colours */
 :root {
   --brand-gradient: linear-gradient(125deg, #1E1B4B 0%, #3730A3 30%, #6D28D9 55%, #A21CAF 78%, #0284C7 100%);
   --accent-gradient: linear-gradient(90deg, #6366F1 0%, #A855F7 35%, #EC4899 65%, #0EA5E9 100%);
@@ -476,7 +471,7 @@ body { background: radial-gradient(1200px 600px at 100% 0%, rgba(168,85,247,.06)
 .tags-row span { font: 600 .75rem var(--font); padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); color: #fff; }
 .progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 60; background: var(--accent-gradient); }
 
-/* ---------- Typography: display + subtitle fonts ---------- */
+/* typography: display + subtitle fonts */
 :root { --display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif; --label: "Space Grotesk", "Inter", system-ui, sans-serif; }
 h1, h2, h3, .brand, .stat .num, .finding .big, .takeaway b { font-family: var(--display); }
 h1 { letter-spacing: -.035em; }
@@ -486,7 +481,7 @@ h1 { letter-spacing: -.035em; }
 .eyebrow { letter-spacing: .14em; font-weight: 700; }
 .tab-btn { font-weight: 600; letter-spacing: .01em; }
 
-/* ---------- Coloured dropdown menus ---------- */
+/* coloured dropdown menus */
 .dropdown { padding: 10px; min-width: 320px; border: 0; box-shadow: 0 22px 50px rgba(15,23,42,.22); }
 .dropdown::before { content: ""; display: block; height: 4px; border-radius: 4px; margin: -2px 0 8px; background: var(--dd, var(--accent-gradient)); }
 .dd-group-violet { --dd: linear-gradient(90deg, #8B5CF6, #EC4899); }
@@ -507,9 +502,7 @@ h1 { letter-spacing: -.035em; }
 .dropdown a:hover strong { color: color-mix(in srgb, var(--c1) 80%, #0F172A); }
 .nav-item.open > .nav-link { background: rgba(255,255,255,.12); }
 
-/* ==========================================================================
-   Professional background shades
-   ========================================================================== */
+/* background shades */
 body {
   background:
     radial-gradient(1100px 650px at 105% -10%, rgba(139, 92, 246, .14), transparent 60%),
@@ -522,9 +515,7 @@ body {
 .section-tint { background: linear-gradient(135deg, rgba(238, 242, 255, .85) 0%, rgba(250, 245, 255, .85) 45%, rgba(240, 249, 255, .85) 100%); }
 .section-alt { background: rgba(255, 255, 255, .55); }
 
-/* ==========================================================================
-   Interactive boxes: lift, grow, gentle wave and a light sheen on hover
-   ========================================================================== */
+/* hover effects on boxes */
 .card, .stat, .takeaway, .concept, .mode-card, .flow .node, .fig, .chart,
 .tldr, .means, .author-box, .callout, .table-wrap, .index-box {
   position: relative;
@@ -579,9 +570,7 @@ tbody tr { transition: background .2s ease; }
   .card::after, .stat::after, .takeaway::after, .concept::after, .mode-card::after, .flow .node::after, .author-box::after, .tldr::after { display: none; }
 }
 
-/* ==========================================================================
-   Blog index box
-   ========================================================================== */
+/* blog index box */
 .toc.index-box {
   background: #fff; border: 1px solid #E0E7FF; border-radius: 18px; padding: 0 0 12px;
   box-shadow: 0 10px 28px rgba(79, 70, 229, .10); overflow: hidden; font-size: .9rem;
@@ -618,9 +607,7 @@ tbody tr { transition: background .2s ease; }
 .index-box li.pre, .index-box li.post { counter-increment: none; }
 @media (max-width: 960px) { .toc.index-box { position: static; } }
 
-/* ==========================================================================
-   Violet page shades (replaces the pale sky tint) + vibrant HTML charts
-   ========================================================================== */
+/* violet page colours and chart colours */
 :root { --bg: #F6F2FF; }
 body {
   background:
